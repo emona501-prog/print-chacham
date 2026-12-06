@@ -1,0 +1,569 @@
+package com.chaiapps.print;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Typeface;
+import android.graphics.pdf.PdfDocument;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.print.PageRange;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintDocumentInfo;
+import android.print.PrintManager;
+import android.util.Base64;
+import android.view.View;
+import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import androidx.core.content.FileProvider;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** הדפסה חכמה – המסך הראשי (ממשק HTML) והגשר בינו לבין המדפסת. */
+public class MainActivity extends Activity {
+
+    private WebView web;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService docExec = Executors.newSingleThreadExecutor();
+    private final ExecutorService netExec = Executors.newCachedThreadPool();
+    private final ExecutorService jobExec = Executors.newSingleThreadExecutor();
+    private volatile Doc doc;
+    private volatile PrintJob job;
+    private volatile int previewSeq = 0;
+    private boolean pageReady = false;
+    private Intent pendingIntent;
+
+    private static final int REQ_PICK = 41;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        getWindow().setStatusBarColor(0xFFF4F1EA);
+        getWindow().setNavigationBarColor(0xFFFFFFFF);
+        if (android.os.Build.VERSION.SDK_INT >= 23)
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#F4F1EA"));
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setTextZoom(100);
+        web.addJavascriptInterface(new Bridge(), "Native");
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                openExternal(r.getUrl().toString());
+                return true;
+            }
+
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                pageReady = true;
+                if (pendingIntent != null) { Intent i = pendingIntent; pendingIntent = null; handleIntent(i); }
+            }
+        });
+        // מרווח לשורת המצב ולסרגל הניווט (אנדרואיד 15 ומעלה מצייר מתחתיהם)
+        web.setOnApplyWindowInsetsListener((v, insets) -> {
+            int top, bottom;
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets in = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                top = in.top; bottom = in.bottom;
+            } else {
+                top = insets.getSystemWindowInsetTop(); bottom = insets.getSystemWindowInsetBottom();
+            }
+            v.setPadding(0, top, 0, bottom);
+            return insets;
+        });
+        setContentView(web);
+        web.loadUrl("file:///android_asset/www/index.html");
+        pendingIntent = getIntent();
+        netExec.submit(() -> {
+            try { Thread.sleep(4000); } catch (InterruptedException ignored) {}
+            int latest = Updater.latestBuild();
+            if (latest > BuildConfig.VERSION_CODE) emit("update", "{\"available\":true}");
+        });
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        setIntent(i);
+        if (pageReady) handleIntent(i); else pendingIntent = i;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        Updater.resume(this);
+    }
+
+    // ---------- קבלת קבצים מבחוץ ----------
+
+    private void handleIntent(Intent i) {
+        if (i == null) return;
+        String a = i.getAction();
+        List<Uri> uris = new ArrayList<>();
+        String text = null;
+        if (Intent.ACTION_SEND.equals(a)) {
+            Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (u != null) uris.add(u);
+            else text = i.getStringExtra(Intent.EXTRA_TEXT);
+        } else if (Intent.ACTION_SEND_MULTIPLE.equals(a)) {
+            ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (l != null) uris.addAll(l);
+        } else if (Intent.ACTION_VIEW.equals(a) && i.getData() != null) {
+            uris.add(i.getData());
+        }
+        if (!uris.isEmpty()) openUris(uris);
+        else if (text != null && !text.trim().isEmpty()) openText(text, "הודעה");
+        i.setAction(Intent.ACTION_MAIN);
+    }
+
+    private void openUris(List<Uri> uris) {
+        emit("loading", "{}");
+        docExec.submit(() -> {
+            try {
+                Doc d = Doc.load(this, uris);
+                setDoc(d);
+            } catch (Exception e) {
+                emitErr("docError", e.getMessage());
+            } catch (OutOfMemoryError e) {
+                emitErr("docError", "הקובץ גדול מדי לזיכרון הטלפון");
+            }
+        });
+    }
+
+    private void openText(String text, String title) {
+        emit("loading", "{}");
+        docExec.submit(() -> {
+            try { setDoc(Doc.fromText(text, title)); }
+            catch (Exception e) { emitErr("docError", e.getMessage()); }
+        });
+    }
+
+    private void setDoc(Doc d) {
+        Doc old = doc;
+        doc = d;
+        if (old != null) {
+            synchronized (old) {
+                if (old.jobsUsing > 0) old.closeWhenFree = true; else old.close();
+            }
+        }
+        try {
+            JSONObject o = new JSONObject();
+            o.put("name", d.name);
+            org.json.JSONArray pages = new org.json.JSONArray();
+            for (Doc.Page p : d.pages) {
+                JSONObject po = new JSONObject();
+                po.put("w", p.w);
+                po.put("h", p.h);
+                po.put("label", p.label);
+                pages.put(po);
+            }
+            o.put("pages", pages);
+            emit("doc", o.toString());
+        } catch (Exception ignored) {}
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_PICK) return;
+        if (res != RESULT_OK || data == null) { emit("pickCancel", "{}"); return; }
+        List<Uri> uris = new ArrayList<>();
+        ClipData cd = data.getClipData();
+        if (cd != null) for (int k = 0; k < cd.getItemCount(); k++) uris.add(cd.getItemAt(k).getUri());
+        else if (data.getData() != null) uris.add(data.getData());
+        if (!uris.isEmpty()) openUris(uris);
+    }
+
+    // ---------- תקשורת עם הממשק ----------
+
+    private void emit(String ev, String json) {
+        main.post(() -> web.evaluateJavascript("window.App&&App.on(" + JSONObject.quote(ev) + "," + json + ")", null));
+    }
+
+    private void emitErr(String ev, String msg) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("msg", msg == null ? "תקלה לא ידועה" : msg);
+            emit(ev, o.toString());
+        } catch (Exception ignored) {}
+    }
+
+    private static String b64(Bitmap b, int q) {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        b.compress(Bitmap.CompressFormat.JPEG, q, bo);
+        return "data:image/jpeg;base64," + Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private void openExternal(String url) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
+    }
+
+    private File work() {
+        File f = new File(getCacheDir(), "work");
+        if (!f.exists()) f.mkdirs();
+        return f;
+    }
+
+    private final class Bridge {
+
+        @JavascriptInterface
+        public String version() { return BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"; }
+
+        @JavascriptInterface
+        public void pick() {
+            main.post(() -> {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/pdf", "image/*", "text/plain"});
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(i, REQ_PICK); } catch (Exception e) { emitErr("docError", "לא נמצא בוחר קבצים"); }
+            });
+        }
+
+        @JavascriptInterface
+        public void text(String t, String title) { openText(t, title == null || title.isEmpty() ? "טקסט" : title); }
+
+        @JavascriptInterface
+        public void thumbs(int width) {
+            final Doc d = doc;
+            if (d == null) return;
+            docExec.submit(() -> {
+                for (int i = 0; i < d.pages.size(); i++) {
+                    if (doc != d) return;
+                    try {
+                        Bitmap b = d.thumb(i, width);
+                        JSONObject o = new JSONObject();
+                        o.put("i", i);
+                        o.put("src", b64(b, 70));
+                        b.recycle();
+                        emit("thumb", o.toString());
+                    } catch (Throwable ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void preview(String settings, int sheet, int width, int seq) {
+            previewSeq = seq;
+            final Doc d = doc;
+            if (d == null) return;
+            docExec.submit(() -> {
+                if (seq != previewSeq) return;
+                try {
+                    Settings s = Settings.parse(settings, d.pages.size());
+                    Layout lay = new Layout(d, s);
+                    JSONObject o = new JSONObject();
+                    o.put("seq", seq);
+                    o.put("sheets", lay.sheets.size());
+                    o.put("paper", lay.paperCount());
+                    int idx = Math.max(0, Math.min(sheet, lay.sheets.size() - 1));
+                    o.put("sheet", idx);
+                    if (!lay.sheets.isEmpty()) {
+                        Bitmap b = lay.preview(idx, width);
+                        o.put("src", b64(b, 80));
+                        b.recycle();
+                    }
+                    emit("preview", o.toString());
+                } catch (Throwable e) {
+                    emitErr("previewError", String.valueOf(e.getMessage()));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void discover(boolean scan) {
+            new Discovery(MainActivity.this, new Discovery.Listener() {
+                public void found(JSONObject p) { emit("printer", p.toString()); }
+                public void done(int count) { emit("discoverDone", "{\"count\":" + count + "}"); }
+            }).start(scan, scan ? 4 : 6);
+        }
+
+        @JavascriptInterface
+        public void probe(String host) {
+            netExec.submit(() -> {
+                JSONObject o = Discovery.probe(host);
+                if (o != null) {
+                    try { o.put("manual", true); } catch (Exception ignored) {}
+                    emit("printer", o.toString());
+                    emit("probeOk", o.toString());
+                } else {
+                    emitErr("probeFail", "לא נמצאה מדפסת בכתובת " + host);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void info(String uri) {
+            netExec.submit(() -> {
+                try {
+                    Ipp.Resp r = Ipp.getPrinterAttributes(uri, 10000, "all", "media-col-default", "marker-names",
+                            "marker-levels", "marker-colors", "marker-types", "marker-low-levels", "marker-high-levels");
+                    if (!r.ok()) { emitErr("infoError", Ipp.statusText(r.status)); return; }
+                    JSONObject o = PrintJob.printerJson(r);
+                    o.put("_uri", uri);
+                    emit("info", o.toString());
+                } catch (Exception e) {
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("uri", uri);
+                        o.put("msg", "המדפסת לא עונה. ודא שהיא דולקת ומחוברת לאותה רשת");
+                        emit("infoError", o.toString());
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void print(String uri, String settings) {
+            final Doc d = doc;
+            if (d == null) { emitErr("docError", "לא נבחר קובץ"); return; }
+            startJob(d, uri, settings);
+        }
+
+        @JavascriptInterface
+        public void cancel() {
+            PrintJob j = job;
+            if (j != null) j.cancelled = true;
+        }
+
+        @JavascriptInterface
+        public void testPage(String uri, String printerName) {
+            docExec.submit(() -> {
+                try {
+                    File f = new File(work(), "test.pdf");
+                    makeTestPage(f, printerName);
+                    Doc t = Doc.fromPdfFile(f, "דף ניסיון");
+                    startJob(t, uri, "{\"jobName\":\"דף ניסיון\",\"margin\":0}");
+                } catch (Exception e) {
+                    emitErr("docError", e.getMessage());
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void systemPrint(String settings) {
+            final Doc d = doc;
+            if (d == null) return;
+            buildPdf(d, settings, f -> main.post(() -> {
+                PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                Settings s = Settings.parse(settings, d.pages.size());
+                PrintAttributes.Builder ab = new PrintAttributes.Builder()
+                        .setColorMode(s.color ? PrintAttributes.COLOR_MODE_COLOR : PrintAttributes.COLOR_MODE_MONOCHROME)
+                        .setMediaSize(new PrintAttributes.MediaSize("custom", "נייר",
+                                Math.round(s.paperW / 25.4f * 1000), Math.round(s.paperH / 25.4f * 1000)));
+                pm.print(s.jobName, new FileAdapter(f, s.jobName), ab.build());
+            }));
+        }
+
+        @JavascriptInterface
+        public void sharePdf(String settings) {
+            final Doc d = doc;
+            if (d == null) return;
+            buildPdf(d, settings, f -> main.post(() -> {
+                try {
+                    Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fp", f);
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("application/pdf");
+                    i.putExtra(Intent.EXTRA_STREAM, u);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(i, "שמירה / שיתוף של הקובץ המוכן"));
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, "השיתוף נכשל", Toast.LENGTH_LONG).show();
+                }
+            }));
+        }
+
+        @JavascriptInterface
+        public void open(String url) { main.post(() -> openExternal(url)); }
+
+        @JavascriptInterface
+        public void whatsapp(String text) {
+            main.post(() -> openExternal("https://wa.me/972546137202?text=" + Uri.encode(text)));
+        }
+
+        @JavascriptInterface
+        public void toast(String msg) { main.post(() -> Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show()); }
+
+        @JavascriptInterface
+        public void update() {
+            Updater.checkAndUpdate(MainActivity.this, msg -> {
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("msg", msg);
+                    emit("updateMsg", o.toString());
+                } catch (Exception ignored) {}
+            }, false);
+        }
+
+        @JavascriptInterface
+        public void exit() { main.post(MainActivity.this::finish); }
+    }
+
+    private void startJob(Doc d, String uri, String settings) {
+        PrintJob j = new PrintJob();
+        job = j;
+        synchronized (d) { d.jobsUsing++; }
+        jobExec.submit(() -> {
+            try {
+                Settings s = Settings.parse(settings, d.pages.size());
+                j.run(d, s, uri, work(), st -> emit("job", st.toString()));
+            } finally {
+                synchronized (d) {
+                    d.jobsUsing--;
+                    if (d.jobsUsing == 0 && d.closeWhenFree) d.close();
+                }
+                if (job == j) job = null;
+            }
+        });
+    }
+
+    interface FileReady { void ready(File f); }
+
+    private void buildPdf(Doc d, String settings, FileReady cb) {
+        emit("job", "{\"stage\":\"prepare\",\"msg\":\"מכין קובץ PDF…\",\"pct\":0,\"local\":true}");
+        docExec.submit(() -> {
+            try {
+                Settings s = Settings.parse(settings, d.pages.size());
+                s.copies = 1;
+                if (s.duplex.equals("manual")) s.duplex = "none";
+                Layout lay = new Layout(d, s);
+                File f = new File(work(), safeName(s.jobName) + ".pdf");
+                PrintJob.writePdf(lay, lay.sequence(), f, 200, (done, total) ->
+                        emit("job", "{\"stage\":\"prepare\",\"local\":true,\"msg\":\"מכין דף " + done + " מתוך " + total + "\",\"pct\":" + (done * 100 / total) + "}"));
+                emit("job", "{\"stage\":\"localDone\",\"local\":true,\"msg\":\"הקובץ מוכן\",\"pct\":100}");
+                cb.ready(f);
+            } catch (Throwable e) {
+                emit("job", "{\"stage\":\"error\",\"local\":true,\"msg\":\"הכנת הקובץ נכשלה\"}");
+            }
+        });
+    }
+
+    private static String safeName(String n) {
+        String s = n == null ? "" : n.replaceAll("[^\\p{L}\\p{N} _.-]", "").trim();
+        return s.isEmpty() ? "מסמך" : s;
+    }
+
+    /** מעביר קובץ PDF מוכן למערכת ההדפסה של אנדרואיד. */
+    private static final class FileAdapter extends PrintDocumentAdapter {
+        final File f;
+        final String name;
+
+        FileAdapter(File f, String name) { this.f = f; this.name = name; }
+
+        @Override
+        public void onLayout(PrintAttributes o, PrintAttributes n, CancellationSignal c, LayoutResultCallback cb, Bundle e) {
+            if (c.isCanceled()) { cb.onLayoutCancelled(); return; }
+            cb.onLayoutFinished(new PrintDocumentInfo.Builder(safeName(name) + ".pdf")
+                    .setContentType(PrintDocumentInfo.CONTENT_TYPE_DOCUMENT).build(), true);
+        }
+
+        @Override
+        public void onWrite(PageRange[] pages, ParcelFileDescriptor dest, CancellationSignal c, WriteResultCallback cb) {
+            try (InputStream in = new FileInputStream(f); OutputStream out = new FileOutputStream(dest.getFileDescriptor())) {
+                Doc.copy(in, out);
+                cb.onWriteFinished(new PageRange[]{PageRange.ALL_PAGES});
+            } catch (Exception e) {
+                cb.onWriteFailed(e.getMessage());
+            }
+        }
+    }
+
+    /** דף ניסיון: כותרת בעברית, פרטי המדפסת, סולם גוונים וקווים דקים. */
+    private void makeTestPage(File out, String printerName) throws Exception {
+        PdfDocument pdf = new PdfDocument();
+        PdfDocument.Page p = pdf.startPage(new PdfDocument.PageInfo.Builder(595, 842, 1).create());
+        Canvas c = p.getCanvas();
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+        t.setTextAlign(Paint.Align.CENTER);
+        t.setColor(0xFF000000);
+        t.setTypeface(Typeface.DEFAULT_BOLD);
+        t.setTextSize(34);
+        c.drawText("דף ניסיון", 297, 110, t);
+        t.setTypeface(Typeface.DEFAULT);
+        t.setTextSize(16);
+        c.drawText("הדפסה חכמה – חי אפליקציות", 297, 140, t);
+        t.setTextSize(13);
+        c.drawText(printerName == null ? "" : printerName, 297, 175, t);
+        c.drawText(new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT).format(new Date()), 297, 195, t);
+        Paint f = new Paint();
+        for (int i = 0; i <= 10; i++) {
+            int v = 255 - i * 255 / 10;
+            f.setColor(Color.rgb(v, v, v));
+            c.drawRect(72 + i * 41, 240, 72 + (i + 1) * 41, 300, f);
+        }
+        Paint st = new Paint(Paint.ANTI_ALIAS_FLAG);
+        st.setStyle(Paint.Style.STROKE);
+        st.setColor(0xFF000000);
+        c.drawRect(72, 240, 523, 300, st);
+        t.setTextSize(11);
+        c.drawText("סולם גוונים: מלבן – עד שחור מלא", 297, 318, t);
+        for (int i = 0; i < 8; i++) {
+            st.setStrokeWidth(0.25f * (i + 1));
+            c.drawLine(72, 360 + i * 22, 523, 360 + i * 22, st);
+        }
+        int[] colors = {0xFFE53935, 0xFF43A047, 0xFF1E88E5, 0xFFFDD835, 0xFF000000};
+        for (int i = 0; i < colors.length; i++) {
+            f.setColor(colors[i]);
+            c.drawCircle(137 + i * 80, 580, 28, f);
+        }
+        t.setTextSize(11);
+        c.drawText("עיגולים צבעוניים (במדפסת שחור-לבן הם יוצאו בגווני אפור)", 297, 630, t);
+        st.setStrokeWidth(1);
+        c.drawRect(14, 14, 581, 828, st);
+        t.setTextSize(10);
+        c.drawText("המסגרת הדקה מסמנת 5 מ\"מ מקצה הדף", 297, 815, t);
+        pdf.finishPage(p);
+        try (OutputStream os = new FileOutputStream(out)) { pdf.writeTo(os); }
+        pdf.close();
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        web.evaluateJavascript("window.App?App.back():false", v -> {
+            if (!"true".equals(v)) finish();
+        });
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        Doc d = doc;
+        if (d != null && d.jobsUsing == 0) d.close();
+    }
+}
