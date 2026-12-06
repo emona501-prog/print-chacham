@@ -703,9 +703,28 @@ function updateDock(){
  b.innerHTML=`${ic('printer')}הדפס${sum?` <span class="sum">· ${sum}</span>`:''}`;
  b.disabled=!S.sel.length;
 }
+/* אישור לפני הדפסה – כדי שנגיעה בטעות בכפתור הגדול לא תדפיס */
 function doPrint(){
  if(!S.sel.length){toast('לא נבחרו עמודים');return}
  if(!S.cur){tab('printers');if(!S.printers.length)discover(false);toast('בחר מדפסת');return}
+ const s=S.set,pp=PAPERS.find(x=>x[0]===s.paper),paper=pp&&s.paper!=='custom'?pp[1]:`${s.paperW}×${s.paperH} מ"מ`;
+ const color=s.color&&(!S.caps||S.caps.color)?'צבע':'שחור-לבן';
+ const sheets=S.paper||S.sheets||S.sel.length;
+ const row=(k,v)=>`<dt>${k}</dt><dd>${esc(v)}</dd>`;
+ S.ovClosable=true;
+ $('ovBody').innerHTML=`<div class="bigic">${ic('printer','lg')}</div><h2 class="center">להדפיס?</h2>
+  <dl class="kv" style="margin:14px 0 4px">
+   ${row('מדפסת',S.cur.name)}
+   ${row('קובץ',S.doc.name)}
+   ${row('עמודים',S.sel.length===S.doc.pages.length?`כל ${S.sel.length} העמודים`:`${S.sel.length} מתוך ${S.doc.pages.length}`)}
+   ${s.copies>1?row('עותקים',s.copies):''}
+   ${row('נייר',paper+' · '+color+(s.nup>1?` · ${s.nup} עמודים בדף`:'')+(s.duplex==='manual'?' · דו-צדדי ידני':s.duplex!=='none'?' · דו-צדדי':''))}
+   ${row('יצאו',sheets+' '+(sheets===1?'דף נייר':'דפי נייר'))}
+  </dl>
+  <div class="two" style="margin-top:16px"><button class="btn" style="min-height:54px;font-size:17px" onclick="closeOv();startPrint()">${ic('printer','sm')}הדפס</button><button class="btn ghost" style="min-height:54px" onclick="closeOv()">ביטול</button></div>`;
+ $('ov').classList.add('on');updateBack&&updateBack();
+}
+function startPrint(){
  if(S.caps&&!S.caps.format){systemPrint();return}
  S.manual=S.set.duplex==='manual'?{side:1}:null;
  openJob(S.doc.name);

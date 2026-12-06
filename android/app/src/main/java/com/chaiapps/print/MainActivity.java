@@ -99,7 +99,11 @@ public class MainActivity extends Activity {
             }
         });
         // מרווח לשורת המצב ולסרגל הניווט (אנדרואיד 15 ומעלה מצייר מתחתיהם)
-        web.setOnApplyWindowInsetsListener((v, insets) -> {
+        // ה-WebView עטוף במסגרת: הריווח (padding) על המסגרת באמת מזיז את התוכן מתחת לשורת המצב ולסרגל הניווט
+        final android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#F4F1EA"));
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
             int top, bottom;
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets in = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
@@ -110,7 +114,7 @@ public class MainActivity extends Activity {
             v.setPadding(0, top, 0, bottom);
             return insets;
         });
-        setContentView(web);
+        setContentView(root);
         web.loadUrl("file:///android_asset/www/index.html");
         pendingIntent = getIntent();
         netExec.submit(() -> {
