@@ -1,5 +1,6 @@
 # הדפסה חכמה
 
-אפליקציית אנדרואיד להדפסה ישירה מהטלפון למדפסת ביתית (IPP / AirPrint / Mopria) – חי אפליקציות.
+הדפסה מהטלפון למדפסת הביתית – חי אפליקציות.
 
-הורדה: עמוד ה-Releases. הבנייה נעשית אוטומטית ב-GitHub Actions.
+- **אנדרואיד:** [הורדת האפליקציה](../../releases/latest/download/print-chacham.apk) – חיבור ישיר למדפסת (IPP / AirPrint / Mopria), מידע מהמדפסת ומעקב הדפסה.
+- **אייפון ושאר הטלפונים:** https://emona501-prog.github.io/print-chacham/ – הכנת הקובץ והדפסה דרך AirPrint.
