@@ -49,11 +49,11 @@ public class SmartPrintService extends PrintService {
     private static final String[] IPP_MEDIA = {
             "iso_a4_210x297mm", "iso_a5_148x210mm", "iso_a6_105x148mm", "iso_a3_297x420mm",
             "iso_b5_176x250mm", "jis_b5_182x257mm", "na_letter_8.5x11in", "na_legal_8.5x14in",
-            "na_index-4x6_4x6in", "iso_dl_110x220mm", "iso_c5_162x229mm"};
+            "na_index-4x6_4x6in", "iso_c5_162x229mm"};
     private static final MediaSize[] AND_MEDIA = {
             MediaSize.ISO_A4, MediaSize.ISO_A5, MediaSize.ISO_A6, MediaSize.ISO_A3,
             MediaSize.ISO_B5, MediaSize.JIS_B5, MediaSize.NA_LETTER, MediaSize.NA_LEGAL,
-            MediaSize.NA_INDEX_4X6, MediaSize.ISO_DL, MediaSize.ISO_C5};
+            MediaSize.NA_INDEX_4X6, MediaSize.ISO_C5};
 
     /** שמירת רשימת המדפסות מהמסך הראשי, כדי שהשירות יכיר אותן מיד. */
     static void savePrinters(Context c, String listJson, String curUri) {
