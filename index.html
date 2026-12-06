@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>הדפסה חכמה</title>
+<meta name="theme-color" content="#F4F1EA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="הדפסה חכמה">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+
+:root{
+  --bg:#F4F1EA; --card:#FFFFFF; --ink:#1B2433; --soft:#5E6A7D; --line:#E4DFD3;
+  --navy:#1E407C; --navy2:#152E5C; --amber:#F2A93B; --green:#2E9E62; --red:#D64545;
+  --chip:#EEF2FA; --r:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-size:16px}
+body{padding-bottom:150px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.ic{width:22px;height:22px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic.sm{width:18px;height:18px}.ic.lg{width:34px;height:34px}
+
+header{display:flex;align-items:center;gap:12px;padding:14px 18px 6px}
+header img{width:42px;height:42px;border-radius:11px}
+header h1{font-size:21px;margin:0;font-weight:800;letter-spacing:-.3px}
+header small{display:block;color:var(--soft);font-size:12.5px;font-weight:500}
+
+.wrap{padding:6px 14px}
+.card{background:var(--card);border-radius:var(--r);padding:14px;margin:10px 0;box-shadow:0 1px 0 rgba(0,0,0,.03),0 6px 18px -12px rgba(30,64,124,.25)}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--navy);display:flex;align-items:center;gap:8px}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.muted{color:var(--soft);font-size:13.5px}
+.tiny{font-size:12px;color:var(--soft)}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--navy);color:#fff;border-radius:14px;padding:12px 16px;font-weight:700;min-height:48px}
+.btn.sec{background:var(--chip);color:var(--navy)}
+.btn.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--line)}
+.btn.amber{background:var(--amber);color:#2a1a00}
+.btn.red{background:#FBE9E9;color:var(--red)}
+.btn.block{width:100%}
+.btn:disabled{opacity:.45}
+
+/* מדפסת נבחרת */
+.pr{display:flex;align-items:center;gap:12px}
+.pr .pic{width:46px;height:46px;border-radius:13px;background:var(--chip);display:grid;place-items:center;color:var(--navy)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:#B8C0CC;margin-inline-end:6px;vertical-align:middle}
+.dot.ok{background:var(--green)}.dot.busy{background:var(--amber)}.dot.bad{background:var(--red)}
+.toner{height:7px;border-radius:5px;background:#E9ECF2;overflow:hidden;margin-top:6px}
+.toner i{display:block;height:100%;background:var(--navy);border-radius:5px}
+.warn{background:#FFF4E0;color:#7A4A00;border-radius:12px;padding:9px 12px;font-size:13.5px;margin-top:10px;display:flex;gap:8px;align-items:flex-start}
+.err{background:#FBE9E9;color:#8E1F1F}
+
+/* קובץ */
+.drop{border:2px dashed #C9D3E6;border-radius:16px;padding:22px 14px;text-align:center;background:#FAFBFE}
+.drop .big{width:62px;height:62px;border-radius:18px;background:var(--chip);display:grid;place-items:center;margin:0 auto 10px;color:var(--navy)}
+.drop b{display:block;font-size:17px;margin-bottom:4px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+
+/* עמודים */
+.thumbs{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:10px;max-height:340px;overflow:auto;padding:2px}
+.th{position:relative;border-radius:9px;background:#fff;border:2px solid var(--navy);overflow:hidden;aspect-ratio:.72;display:flex;align-items:center;justify-content:center}
+.th img{width:100%;height:100%;object-fit:contain;background:#fff}
+.th .n{position:absolute;bottom:3px;right:3px;background:var(--navy);color:#fff;font-size:11px;font-weight:700;border-radius:7px;padding:1px 6px}
+.th.off{border-color:#D5D9E0;opacity:.42}
+.th.off .n{background:#8A93A3}
+.th.off::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent 48%,#8A93A3 49%,#8A93A3 51%,transparent 52%)}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{background:var(--chip);color:var(--navy);border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:600}
+.range{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:#fff;direction:ltr;text-align:right}
+
+/* תצוגה מקדימה */
+.pv{display:flex;align-items:center;gap:8px}
+.pv .stage{flex:1;display:flex;justify-content:center;align-items:center;min-height:230px;background:#E9E6DD;border-radius:14px;padding:14px}
+.pv img{max-width:100%;max-height:340px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#fff}
+.pv .nav{width:40px;height:40px;border-radius:12px;background:var(--chip);color:var(--navy);display:grid;place-items:center}
+.pv .nav:disabled{opacity:.3}
+
+/* הגדרות */
+.set{border-top:1px solid var(--line);padding:13px 0}
+.set:first-of-type{border-top:0;padding-top:4px}
+.set>label,.set .lbl{display:block;font-weight:700;font-size:14.5px;margin-bottom:8px}
+.seg{display:flex;background:#EEF0F4;border-radius:13px;padding:3px;gap:3px}
+.seg button{flex:1;padding:9px 4px;border-radius:10px;font-size:13.5px;font-weight:600;color:#4A5568;min-height:40px}
+.seg button.on{background:#fff;color:var(--navy);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.seg button:disabled{opacity:.35}
+select,.inp{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:11px 12px;background:#fff}
+.step{display:flex;align-items:center;gap:0;border:1.5px solid var(--line);border-radius:13px;overflow:hidden;width:max-content;background:#fff}
+.step button{width:48px;height:46px;font-size:22px;color:var(--navy);font-weight:700}
+.step input{width:64px;text-align:center;border:0;font-size:18px;font-weight:700;height:46px;background:#fff}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;font-size:14.5px}
+.sw{width:50px;height:30px;border-radius:30px;background:#CBD2DD;position:relative;flex:none;transition:.2s}
+.sw::after{content:"";position:absolute;top:3px;right:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.sw.on{background:var(--navy)}.sw.on::after{right:23px}
+input[type=range]{width:100%;accent-color:var(--navy)}
+.more{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--navy);font-weight:700;padding:10px;width:100%}
+
+/* כפתור הדפסה קבוע */
+.dock{position:fixed;left:0;right:0;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:18px 14px 74px;z-index:5}
+.dock .btn{width:100%;min-height:58px;font-size:18px;border-radius:17px;box-shadow:0 10px 24px -10px rgba(30,64,124,.7)}
+.dock .sum{font-weight:500;opacity:.85;font-size:14px}
+
+/* לשוניות */
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;display:flex;border-top:1px solid var(--line);z-index:6;height:62px}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:#7C8696;font-weight:600}
+nav button.on{color:var(--navy)}
+.tab{display:none}.tab.on{display:block}
+
+/* מדפסות */
+.plist .pi{display:flex;align-items:center;gap:12px;padding:12px;border:1.5px solid var(--line);border-radius:15px;margin-top:9px;background:#fff}
+.plist .pi.on{border-color:var(--navy);background:#F5F8FF}
+.radio{width:22px;height:22px;border-radius:50%;border:2px solid #AEB7C5;flex:none;position:relative}
+.on>.radio{border-color:var(--navy)}.on>.radio::after{content:"";position:absolute;inset:4px;border-radius:50%;background:var(--navy)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:14px}
+.kv dt{color:var(--soft)}.kv dd{margin:0;font-weight:600;word-break:break-word}
+.mk{margin:8px 0}
+.mk .t{display:flex;justify-content:space-between;font-size:13.5px}
+.mk .toner{height:10px}
+.spin{width:20px;height:20px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:sp 1s linear infinite;display:inline-block}
+.spin.dk{border-color:rgba(30,64,124,.2);border-top-color:var(--navy)}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* חלון */
+.ov{position:fixed;inset:0;background:rgba(14,22,40,.45);z-index:20;display:none;align-items:flex-end;justify-content:center}
+.ov.on{display:flex}
+.sheet{background:#fff;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 18px 26px;max-height:90vh;overflow:auto;animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sheet h2{margin:0 0 6px;font-size:20px}
+.bar{height:12px;border-radius:8px;background:#E9ECF2;overflow:hidden;margin:16px 0 8px}
+.bar i{display:block;height:100%;width:0;background:var(--navy);transition:width .3s;border-radius:8px}
+.bar.ind i{width:35%!important;animation:ind 1.2s ease-in-out infinite}
+@keyframes ind{0%{margin-right:-35%}100%{margin-right:100%}}
+.bigic{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;margin:4px auto 12px;background:var(--chip);color:var(--navy)}
+.bigic.ok{background:#E3F5EB;color:var(--green)}.bigic.bad{background:#FBE9E9;color:var(--red)}
+.center{text-align:center}
+ol.steps{padding-inline-start:20px;line-height:1.8;font-size:14.5px;margin:10px 0}
+textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radius:14px;padding:12px;resize:vertical}
+.toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#1B2433;color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;z-index:30;display:none;max-width:90%;text-align:center}
+.hbtn{width:44px;height:44px;border-radius:13px;background:#fff;color:var(--navy);display:grid;place-items:center;position:relative;flex:none;box-shadow:0 2px 8px -4px rgba(30,64,124,.35)}
+.hbtn .badge{position:absolute;top:7px;left:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid #fff}
+.files .fi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.files .fi:first-child{border-top:0}
+.files .fi .pic{width:38px;height:38px;border-radius:11px;background:var(--chip);color:var(--navy);display:grid;place-items:center;flex:none}
+.xbtn{width:36px;height:36px;border-radius:11px;background:#F3F4F7;color:#6B7280;display:grid;place-items:center;flex:none}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.three .btn{padding:10px 6px;font-size:13.5px;min-height:46px;gap:5px}
+.snack{position:fixed;bottom:150px;left:14px;right:14px;background:#1B2433;color:#fff;padding:10px 14px;border-radius:14px;font-size:14.5px;z-index:30;display:none;align-items:center;gap:10px}
+.snack.on{display:flex}
+.snack button{color:#FFD08A;font-weight:800;padding:6px 10px}
+.foot{text-align:center;color:var(--soft);font-size:12.5px;margin:20px 0 6px}
+
+body{padding-top:env(safe-area-inset-top)}
+nav{padding-bottom:env(safe-area-inset-bottom);height:calc(62px + env(safe-area-inset-bottom))}
+.dock{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+#printArea{display:none}
+@media print{
+  html,body{background:#fff!important;padding:0!important;margin:0!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important}
+  #printArea .ps{page-break-after:always;break-after:page;overflow:hidden;margin:0;padding:0}
+  #printArea .ps:last-child{page-break-after:auto;break-after:auto}
+  #printArea img{display:block;width:100%;height:100%;object-fit:fill}
+}
+</style>
+<style id="pageStyle">@page{size:210mm 297mm;margin:0}</style>
+</head>
+<body>
+
+<header>
+  <button class="hbtn" id="backBtn" onclick="App.back()" style="display:none" aria-label="חזרה"></button>
+  <img src="logo.png" alt="">
+  <div class="grow"><h1>הדפסה חכמה</h1><small id="hver">חי אפליקציות</small></div>
+  <button class="hbtn" id="helpBtn" onclick="tab('more')" aria-label="עזרה"></button>
+</header>
+
+<section class="tab on" id="t-print"><div class="wrap">
+
+  <div class="card" id="howCard"></div>
+
+  <div class="card" id="fileCard"></div>
+
+  <div id="docArea" style="display:none">
+    <div class="card">
+      <h3><span id="i-pages"></span>עמודים להדפסה</h3>
+      <div class="row"><div class="grow muted" id="selCount"></div></div>
+      <div class="chips" style="margin-top:10px">
+        <button class="chip" onclick="selAll(true)">הכל</button>
+        <button class="chip" onclick="selParity(1)">אי-זוגיים</button>
+        <button class="chip" onclick="selParity(0)">זוגיים</button>
+        <button class="chip" onclick="selInvert()">הפוך בחירה</button>
+        <button class="chip" onclick="selAll(false)">נקה</button>
+      </div>
+      <input class="range" id="range" inputmode="text" placeholder="טווח עמודים, למשל 1-5, 8, 10-12" oninput="rangeTyped()">
+      <div class="tiny" style="margin-top:6px">לחיצה על עמוד מדלגת עליו או מחזירה אותו</div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+
+    <div class="card">
+      <h3><span id="i-eye"></span>כך זה ייראה על הנייר</h3>
+      <div class="pv">
+        <button class="nav" id="pvPrev" onclick="sheetGo(-1)"></button>
+        <div class="stage" id="pvStage"><span class="spin dk"></span></div>
+        <button class="nav" id="pvNext" onclick="sheetGo(1)"></button>
+      </div>
+      <div class="center muted" id="pvInfo" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h3><span id="i-sliders"></span>הגדרות הדפסה</h3>
+
+      <div class="set"><span class="lbl">עותקים</span>
+        <div class="step"><button onclick="copies(1)">+</button><input id="copies" type="number" min="1" max="99" value="1" onchange="copies(0)"><button onclick="copies(-1)">−</button></div>
+        <div class="tog" id="collateRow" style="margin-top:8px"><span>לפי סדר<br><span class="tiny">1,2,3 · 1,2,3 (כבוי: 1,1 · 2,2 · 3,3)</span></span><button class="sw on" id="sw-collate" onclick="sw('collate')"></button></div>
+      </div>
+
+      <div class="set"><span class="lbl">צבע</span><div class="seg" id="seg-color"></div></div>
+
+      <div class="set"><span class="lbl">גודל נייר</span>
+        <select id="paper" onchange="paperChanged()"></select>
+        <div class="row" id="customRow" style="display:none;margin-top:9px">
+          <div class="grow"><span class="tiny">רוחב (מ"מ)</span><input class="inp" id="cw" type="number" inputmode="decimal" oninput="customSize()"></div>
+          <div class="grow"><span class="tiny">אורך (מ"מ)</span><input class="inp" id="ch" type="number" inputmode="decimal" oninput="customSize()"></div>
+        </div>
+      </div>
+
+      <div class="set"><span class="lbl">כיוון</span><div class="seg" id="seg-orientation"></div></div>
+
+      <div class="set"><span class="lbl">עמודים בכל דף</span><div class="seg" id="seg-nup"></div>
+        <div id="nupMore" style="display:none">
+          <div class="tog"><span>סדר מימין לשמאל</span><button class="sw" id="sw-rtl" onclick="sw('rtl')"></button></div>
+          <div class="tog"><span>מסגרת סביב כל עמוד</span><button class="sw" id="sw-border" onclick="sw('border')"></button></div>
+        </div>
+      </div>
+
+      <div class="set"><span class="lbl">גודל התוכן</span><div class="seg" id="seg-scale"></div>
+        <div id="pctRow" style="display:none;margin-top:10px"><div class="row"><input type="range" id="pct" min="25" max="200" step="5" oninput="pct()"><b id="pctV" style="min-width:52px;text-align:center"></b></div></div>
+      </div>
+
+      <div id="adv" style="display:none">
+        <div class="set"><span class="lbl">שוליים: <span id="marV"></span> מ"מ</span><input type="range" id="mar" min="0" max="25" step="1" oninput="margin()"></div>
+        <div class="set"><span class="lbl">דו-צדדי</span><div class="seg" id="seg-duplex"></div>
+          <div class="tiny" id="duplexNote" style="margin-top:6px"></div></div>
+        <div class="set"><span class="lbl">כהות ההדפסה</span><div class="seg" id="seg-darkness"></div>
+          <div class="tiny" style="margin-top:6px">חיסכון = פחות טונר/דיו, הדפסה בהירה יותר</div></div>
+        <div class="set"><div class="tog"><span>להדפיס מהסוף להתחלה</span><button class="sw" id="sw-reverse" onclick="sw('reverse')"></button></div></div>
+      </div>
+      <button class="more" id="advBtn" onclick="toggleAdv()"></button>
+    </div>
+  </div>
+</div></section>
+
+<section class="tab" id="t-more"><div class="wrap">
+  <div class="card">
+    <h3><span id="i-help"></span>איך מדפיסים</h3>
+    <ol class="steps">
+      <li>האייפון והמדפסת מחוברים לאותה רשת Wi-Fi בבית.</li>
+      <li>בוחרים קובץ, מסמנים עמודים ומגדירים.</li>
+      <li>לוחצים "הדפס". נפתח חלון ההדפסה של הטלפון.</li>
+      <li>בחלון: בוחרים את המדפסת (בפעם הראשונה) ולוחצים "הדפס".</li>
+    </ol>
+    <div class="tiny">המדפסת צריכה לתמוך ב-AirPrint (רוב המדפסות הביתיות החדשות, כולל Pantum). מאנדרואיד – עדיף להשתמש באפליקציה "הדפסה חכמה", שמתחברת ישירות למדפסת.</div>
+  </div>
+  <div class="card">
+    <h3><span id="i-home"></span>להוסיף למסך הבית</h3>
+    <div class="muted">באייפון, בספארי: כפתור השיתוף (ריבוע עם חץ למעלה) ← "הוספה למסך הבית". האפליקציה תיפתח כמו אפליקציה רגילה, גם בלי אינטרנט.</div>
+  </div>
+  <div class="card">
+    <h3><span id="i-star"></span>ברירות מחדל</h3>
+    <div class="muted">שמירת ההגדרות הנוכחיות (נייר, צבע, כהות, עמודים בדף וכו') כך שייבחרו בכל פעם.</div>
+    <div class="two"><button class="btn sec" onclick="saveDefaults()">שמור כברירת מחדל</button><button class="btn ghost" onclick="resetDefaults()">איפוס</button></div>
+  </div>
+  <div class="card">
+    <h3><span id="i-info"></span>אודות</h3>
+    <dl class="kv"><dt>גרסה</dt><dd id="ver"></dd><dt>יוצר</dt><dd>חי אפליקציות</dd></dl>
+    <div class="two">
+      <button class="btn sec" onclick="location.reload()">רענון לגרסה האחרונה</button>
+      <a class="btn sec" style="text-decoration:none" href="https://wa.me/972546137202?text=%D7%A9%D7%9C%D7%95%D7%9D%2C%20%D7%9C%D7%92%D7%91%D7%99%20%D7%94%D7%93%D7%A4%D7%A1%D7%94%20%D7%97%D7%9B%D7%9E%D7%94%3A%20" target="_blank" rel="noopener">כתבו לנו בווטסאפ</a>
+    </div>
+    <div class="tiny" style="margin-top:8px">יצירת קשר בהודעות ווטסאפ בלבד.</div>
+  </div>
+</div></section>
+
+<div class="dock" id="dock" style="display:none"><button class="btn" id="printBtn" onclick="doPrint()"></button></div>
+
+<nav>
+  <button class="on" data-t="print" onclick="tab('print')"><span id="n-print"></span>הדפסה</button>
+  <button data-t="more" onclick="tab('more')"><span id="n-more"></span>עוד</button>
+</nav>
+
+<input type="file" id="fileIn" multiple accept="application/pdf,image/*,text/plain,.pdf,.txt" style="display:none" onchange="filesPicked(this)">
+<div class="ov" id="ov" onclick="if(event.target===this&&S.ovClosable)closeOv()"><div class="sheet" id="ovBody"></div></div>
+<div class="toast" id="toast"></div>
+<div class="snack" id="snack"><span class="grow" id="snackT"></span><button id="snackB"></button></div>
+<div id="printArea"></div>
+
+<script src="lib/pdf.min.js"></script>
+<script>
+"use strict";
+const VERSION='1.0.0';
+/* ---------- אייקונים ---------- */
+const P={
+ printer:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17" cy="12" r=".6" fill="currentColor"/>',
+ file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+ upload:'<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
+ pages:'<rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/>',
+ eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ sliders:'<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>', star:'<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+ text:'<path d="M4 6h16M4 12h16M10 18h10"/>', info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+ help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17v.5"/>',
+ home:'<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
+ more:'<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
+ left:'<path d="m15 6-6 6 6 6"/>', right:'<path d="m9 6 6 6-6 6"/>', down:'<path d="m6 9 6 6 6-6"/>', up:'<path d="m6 15 6-6 6 6"/>',
+ check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', alert:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+ flip:'<path d="M4 7h13l-3-3M20 17H7l3 3"/>', image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+ wifi:'<path d="M2 8.8a15 15 0 0 1 20 0M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>'
+};
+const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24">${P[n]||''}</svg>`;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(m,ms){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms||2600)}
+function snack(t,btn,fn,ms){const e=$('snack');$('snackT').textContent=t;const b=$('snackB');b.textContent=btn||'';b.style.display=btn?'':'none';b.onclick=()=>{e.classList.remove('on');fn&&fn()};e.classList.add('on');clearTimeout(e._h);e._h=setTimeout(()=>e.classList.remove('on'),ms||7000)}
+const LS={get(k,d){try{const v=localStorage.getItem('pcw_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pcw_'+k,JSON.stringify(v))}catch(e){}}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+pdfjsLib.GlobalWorkerOptions.workerSrc='lib/pdf.worker.min.js';
+
+/* ---------- נתונים ---------- */
+const PAPERS=[
+ ['a4','A4',210,297],['a5','A5',148,210],['a6','A6',105,148],['a3','A3',297,420],['b5','B5',176,250],
+ ['letter','Letter',215.9,279.4],['legal','Legal',215.9,355.6],['folio','Folio',210,330],['photo','צילום 10×15',101.6,152.4],
+ ['dl','מעטפה DL',110,220],['c5','מעטפה C5',162,229],['custom','מידה מותאמת אישית',0,0]];
+const DEF={paper:'a4',paperW:210,paperH:297,orientation:'auto',nup:1,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:true,darkness:0,duplex:'none',reverse:false,manualReverse:true};
+const S={files:[],pages:[],sel:[],thumbs:{},set:Object.assign({},DEF,LS.get('defaults',{}),LS.get('last',{})),sheet:0,sheets:0,ovClosable:true,adv:false,tab:'print',cleared:null,manual:null,busy:false};
+S.set.copies=1;
+const SEGS={
+ color:[[true,'צבע'],[false,'שחור-לבן']],
+ orientation:[['auto','אוטומטי'],['portrait','לאורך'],['landscape','לרוחב']],
+ nup:[[1,'1'],[2,'2'],[4,'4'],[6,'6'],[9,'9'],[16,'16']],
+ scale:[['fit','התאם לדף'],['fill','מלא את הדף'],['actual','גודל אמיתי'],['custom','אחוזים']],
+ duplex:[['none','צד אחד'],['manual','דו-צדדי ידני']],
+ darkness:[[-2,'חיסכון+'],[-1,'חיסכון'],[0,'רגיל'],[1,'כהה'],[2,'כהה+']]
+};
+
+/* ---------- טעינת קבצים ---------- */
+function pick(append){S.pickAppend=!!append;const f=$('fileIn');f.value='';f.click()}
+async function filesPicked(inp){
+ const list=[...inp.files];if(!list.length)return;
+ const keep=S.pickAppend&&S.pages.length;
+ if(!keep){S.files=[];S.pages=[];S.sel=[];S.thumbs={}}
+ const oldN=S.pages.length;
+ $('fileCard').innerHTML='<div class="center" style="padding:24px"><span class="spin dk"></span><div class="muted" style="margin-top:10px">'+(keep?'מוסיף…':'פותח את הקובץ…')+'</div></div>';
+ for(const f of list){
+  try{await addFile(f)}catch(e){toast((e&&e.message)||('לא ניתן לפתוח את '+f.name),4000)}
+ }
+ for(let i=oldN;i<S.pages.length;i++)S.sel.push(i);
+ if(keep&&S.pages.length>oldN)toast('נוספו '+(S.pages.length-oldN)+' עמודים');
+ docChanged();
+}
+async function addFile(f){
+ const name=f.name||'קובץ', low=name.toLowerCase(), type=f.type||'';
+ const src=S.files.length;
+ if(type.includes('pdf')||low.endsWith('.pdf')){
+  const data=new Uint8Array(await f.arrayBuffer());
+  let pdf;
+  try{pdf=await pdfjsLib.getDocument({data,cMapUrl:'lib/cmaps/',cMapPacked:true,standardFontDataUrl:'lib/standard_fonts/'}).promise}
+  catch(e){throw new Error(e&&e.name==='PasswordException'?'הקובץ '+name+' נעול בסיסמה':'הקובץ '+name+' פגום או לא נתמך')}
+  S.files.push({name,kind:'pdf'});
+  for(let i=1;i<=pdf.numPages;i++){
+   const pg=await pdf.getPage(i);const vp=pg.getViewport({scale:1});
+   S.pages.push({kind:'pdf',pg,w:vp.width,h:vp.height,src,label:name});
+  }
+  return;
+ }
+ if(type.startsWith('image/')||/\.(jpe?g|png|gif|webp|heic|heif|bmp)$/.test(low)){
+  const url=URL.createObjectURL(f);
+  const img=new Image();img.decoding='async';img.src=url;
+  try{await img.decode()}catch(e){throw new Error('לא ניתן לפתוח את התמונה '+name)}
+  S.files.push({name,kind:'img'});
+  S.pages.push({kind:'img',img,w:img.naturalWidth*72/150,h:img.naturalHeight*72/150,src,label:name});
+  return;
+ }
+ if(type.startsWith('text/')||/\.(txt|csv)$/.test(low)){addText(await readText(f),name);return}
+ if(/\.(docx?|xlsx?|pptx?)$/.test(low))throw new Error('קובץ אופיס ('+name+') – פתח אותו בוורד/גוגל דוקס, שמור כ-PDF ובחר אותו כאן');
+ throw new Error('סוג הקובץ לא נתמך: '+name);
+}
+async function readText(f){
+ const buf=await f.arrayBuffer();
+ try{return new TextDecoder('utf-8',{fatal:true}).decode(buf).replace(/^﻿/,'')}
+ catch(e){try{return new TextDecoder('windows-1255').decode(buf)}catch(e2){return new TextDecoder().decode(buf)}}
+}
+const A4W=595.28,A4H=841.89,TM=50,TFS=12,TLH=TFS*1.4;
+function addText(text,name){
+ const src=S.files.length;S.files.push({name,kind:'text'});
+ const c=document.createElement('canvas').getContext('2d');c.font=TFS+'px Arial, sans-serif';
+ const maxW=A4W-2*TM, lines=[];
+ for(const para of String(text).replace(/\r/g,'').split('\n')){
+  if(!para.trim()){lines.push({t:'',rtl:true});continue}
+  const rtl=isRtl(para);let cur='';
+  for(const w of para.split(/(\s+)/)){
+   const tryS=cur+w;
+   if(c.measureText(tryS).width>maxW&&cur.trim()){lines.push({t:cur.trim(),rtl});cur=w.trimStart()}
+   else cur=tryS;
+  }
+  if(cur.trim())lines.push({t:cur.trim(),rtl});
+ }
+ const per=Math.floor((A4H-2*TM)/TLH);
+ for(let i=0;i<Math.max(1,lines.length);i+=per)S.pages.push({kind:'text',lines:lines.slice(i,i+per),w:A4W,h:A4H,src,label:name});
+}
+function isRtl(s){const m=s.match(/[A-Za-z֐-׿؀-ۿ]/);return !m||/[֐-׿؀-ۿ]/.test(m[0])}
+
+/* ---------- ציור עמוד ---------- */
+/** מצייר עמוד p ב-ctx בנקודה (x,y) בקנה מידה k (פיקסלים לנקודה) */
+async function drawPage(ctx,p,x,y,k){
+ if(p.kind==='pdf'){
+  let sc=k;const maxPx=4200;if(p.w*sc>maxPx||p.h*sc>maxPx)sc=maxPx/Math.max(p.w,p.h);
+  const vp=p.pg.getViewport({scale:sc});
+  const cv=document.createElement('canvas');cv.width=Math.ceil(vp.width);cv.height=Math.ceil(vp.height);
+  const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
+  await p.pg.render({canvasContext:c,viewport:vp,intent:'print'}).promise;
+  ctx.drawImage(cv,x,y,p.w*k,p.h*k);cv.width=cv.height=0;
+ }else if(p.kind==='img'){
+  ctx.imageSmoothingQuality='high';ctx.drawImage(p.img,x,y,p.w*k,p.h*k);
+ }else{
+  ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.fillStyle='#000';ctx.font=TFS+'px Arial, sans-serif';ctx.textBaseline='top';
+  p.lines.forEach((l,i)=>{ctx.direction=l.rtl?'rtl':'ltr';ctx.textAlign=l.rtl?'right':'left';ctx.fillText(l.t,l.rtl?A4W-TM:TM,TM+i*TLH)});
+  ctx.restore();
+ }
+}
+
+/* ---------- סידור על הדפים ---------- */
+const mm2pt=mm=>mm*72/25.4;
+function grids(n){return {2:[[2,1],[1,2]],4:[[2,2]],6:[[3,2],[2,3]],9:[[3,3]],16:[[4,4]]}[n]||[[1,1]]}
+function layout(){
+ const s=S.set,wp=mm2pt(s.paperW),hp=mm2pt(s.paperH),m=mm2pt(s.margin),gap=s.nup>1?mm2pt(3):0,pg=S.sel,sheets=[];
+ if(!pg.length)return {wp,hp,sheets};
+ if(s.nup<=1){
+  for(const i of pg){const p=S.pages[i];
+   const land=s.orientation==='landscape'?true:s.orientation==='portrait'?false:(p.w>p.h)!==(wp>hp);
+   const wl=land?hp:wp,hl=land?wp:hp;sheets.push({land,cells:[{page:i,x:m,y:m,w:wl-2*m,h:hl-2*m}]})}
+  return {wp,hp,sheets};
+ }
+ const ref=S.pages[pg[0]];let best=-1,bl=false,bc=1,br=1;
+ for(const land of [false,true]){
+  if(s.orientation==='landscape'&&!land||s.orientation==='portrait'&&land)continue;
+  const wl=land?hp:wp,hl=land?wp:hp;
+  for(const [c,r] of grids(s.nup)){const cw=(wl-2*m-(c-1)*gap)/c,ch=(hl-2*m-(r-1)*gap)/r,f=Math.min(cw/ref.w,ch/ref.h);if(f>best+1e-4){best=f;bl=land;bc=c;br=r}}
+ }
+ const wl=bl?hp:wp,hl=bl?wp:hp,cw=(wl-2*m-(bc-1)*gap)/bc,ch=(hl-2*m-(br-1)*gap)/br,per=bc*br;
+ for(let i=0;i<pg.length;i+=per){const sh={land:bl,cells:[]};
+  for(let k=0;k<per&&i+k<pg.length;k++){let row=Math.floor(k/bc),col=k%bc;if(s.rtl)col=bc-1-col;sh.cells.push({page:pg[i+k],x:m+col*(cw+gap),y:m+row*(ch+gap),w:cw,h:ch})}
+  sheets.push(sh)}
+ return {wp,hp,sheets};
+}
+function sequence(L,side){
+ const s=S.set;let base=L.sheets.map((_,i)=>i);if(s.reverse)base.reverse();
+ const manual=s.duplex==='manual';
+ if(manual&&base.length%2)base.push(-1);
+ let all=[];
+ if(manual){const leaves=base.length/2;
+  if(s.collate)for(let c=0;c<s.copies;c++)all=all.concat(base);
+  else for(let l=0;l<leaves;l++)for(let c=0;c<s.copies;c++)all.push(base[2*l],base[2*l+1]);
+ }else if(s.collate){for(let c=0;c<s.copies;c++)all=all.concat(base)}
+ else base.forEach(b=>{for(let c=0;c<s.copies;c++)all.push(b)});
+ if(!manual)return all;
+ const out=[];for(let i=side===2?1:0;i<all.length;i+=2)out.push(all[i]);
+ if(side===2&&s.manualReverse)out.reverse();
+ return out;
+}
+function lut(){const t=new Uint8ClampedArray(256),d=S.set.darkness;
+ for(let v=0;v<256;v++){let ink=(255-v)/255;if(d===-2)ink*=.45;else if(d===-1)ink*=.7;else if(d===1)ink=Math.pow(ink,.75);else if(d===2)ink=Math.pow(ink,.55);t[v]=Math.round(255-Math.max(0,Math.min(1,ink))*255)}return t}
+
+/** מצייר דף שלם לקנבס ברוחב פיקסלים נתון */
+async function renderSheet(L,idx,widthPx){
+ const k=widthPx/L.wp, W=widthPx, H=Math.round(L.hp*k);
+ const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+ const ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+ const sh=L.sheets[idx];if(!sh)return cv;
+ for(const c of sh.cells){
+  const p=S.pages[c.page];
+  const fit=Math.min(c.w/p.w,c.h/p.h);
+  const sc=S.set.scale==='fill'?Math.max(c.w/p.w,c.h/p.h):S.set.scale==='actual'?1:S.set.scale==='custom'?fit*S.set.scalePct/100:fit;
+  ctx.save();
+  if(sh.land){ctx.translate(W,0);ctx.rotate(Math.PI/2)}
+  ctx.beginPath();ctx.rect(c.x*k,c.y*k,c.w*k,c.h*k);ctx.clip();
+  const x=(c.x+c.w/2-p.w*sc/2)*k,y=(c.y+c.h/2-p.h*sc/2)*k;
+  try{await drawPage(ctx,p,x,y,sc*k)}catch(e){}
+  ctx.restore();
+  if(S.set.border){ctx.save();if(sh.land){ctx.translate(W,0);ctx.rotate(Math.PI/2)}ctx.strokeStyle='#555';ctx.lineWidth=Math.max(1,k*.6);ctx.strokeRect(c.x*k,c.y*k,c.w*k,c.h*k);ctx.restore()}
+ }
+ const gray=!S.set.color,d=S.set.darkness;
+ if(gray||d){
+  const id=ctx.getImageData(0,0,W,H),a=id.data,t=lut();
+  for(let i=0;i<a.length;i+=4){
+   if(gray){const y=t[(a[i]*299+a[i+1]*587+a[i+2]*114)/1000|0];a[i]=a[i+1]=a[i+2]=y}
+   else{a[i]=t[a[i]];a[i+1]=t[a[i+1]];a[i+2]=t[a[i+2]]}
+  }
+  ctx.putImageData(id,0,0);
+ }
+ return cv;
+}
+
+/* ---------- מקטעים והגדרות ---------- */
+function renderSegs(){
+ for(const k in SEGS){const el=$('seg-'+k);if(!el)continue;
+  el.innerHTML=SEGS[k].map(([v,t],i)=>`<button data-i="${i}" class="${S.set[k]===v?'on':''}">${t}</button>`).join('');
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{S.set[k]=SEGS[k][+b.dataset.i][0];changed();renderSettings()});
+ }
+}
+function sw(k){S.set[k]=!S.set[k];changed();renderSettings()}
+function renderSettings(){
+ const s=S.set;renderSegs();
+ $('paper').innerHTML=PAPERS.map(([k,n])=>`<option value="${k}" ${s.paper===k?'selected':''}>${n}</option>`).join('');
+ $('customRow').style.display=s.paper==='custom'?'flex':'none';if(s.paper==='custom'){$('cw').value=s.paperW;$('ch').value=s.paperH}
+ $('nupMore').style.display=s.nup>1?'':'none';
+ $('sw-rtl').classList.toggle('on',!!s.rtl);$('sw-border').classList.toggle('on',!!s.border);$('sw-reverse').classList.toggle('on',!!s.reverse);$('sw-collate').classList.toggle('on',!!s.collate);
+ $('collateRow').style.display=s.copies>1?'':'none';$('copies').value=s.copies;
+ $('pctRow').style.display=s.scale==='custom'?'':'none';$('pct').value=s.scalePct;$('pctV').textContent=s.scalePct+'%';
+ $('mar').value=s.margin;$('marV').textContent=s.margin;
+ $('duplexNote').textContent=s.duplex==='manual'?'קודם יודפס צד אחד, ואז תקבל הוראות איך להחזיר את הדפים ולהדפיס את הצד השני':'';
+ $('adv').style.display=S.adv?'':'none';
+ $('advBtn').innerHTML=(S.adv?'פחות הגדרות':'עוד הגדרות')+ic(S.adv?'up':'down','sm');
+}
+function toggleAdv(){S.adv=!S.adv;renderSettings()}
+function copies(d){let v=d?S.set.copies+d:parseInt($('copies').value)||1;S.set.copies=Math.max(1,Math.min(99,v));changed();renderSettings()}
+function paperChanged(){const k=$('paper').value,p=PAPERS.find(x=>x[0]===k);S.set.paper=k;if(k!=='custom'){S.set.paperW=p[2];S.set.paperH=p[3]}changed();renderSettings()}
+function customSize(){const w=parseFloat($('cw').value),h=parseFloat($('ch').value);if(w>=50&&h>=50&&w<=600&&h<=1200){S.set.paperW=w;S.set.paperH=h;changed()}}
+function pct(){S.set.scalePct=+$('pct').value;$('pctV').textContent=S.set.scalePct+'%';changed()}
+function margin(){S.set.margin=+$('mar').value;$('marV').textContent=S.set.margin;changed()}
+function saveDefaults(){const d=Object.assign({},S.set);delete d.copies;LS.set('defaults',d);toast('נשמר. ההגדרות האלה ייבחרו בכל פעם')}
+function resetDefaults(){LS.set('defaults',{});LS.set('last',{});S.set=Object.assign({},DEF);renderSettings();changed();toast('ההגדרות אופסו')}
+
+/* ---------- תצוגה מקדימה ---------- */
+let pvTimer=0,pvSeq=0;
+function changed(){LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,250);updateDock()}
+async function preview(){
+ if(!S.pages.length)return;
+ const L=layout();S.sheets=L.sheets.length;
+ if(!S.sheets){$('pvStage').innerHTML='<span class="muted">לא נבחרו עמודים</span>';$('pvInfo').textContent='';updateDock();return}
+ S.sheet=Math.max(0,Math.min(S.sheet,S.sheets-1));
+ const my=++pvSeq;
+ const w=Math.min(900,Math.round((innerWidth-120)*(devicePixelRatio||2)));
+ const cv=await renderSheet(L,S.sheet,w);
+ if(my!==pvSeq)return;
+ cv.style.maxWidth='100%';cv.style.maxHeight='340px';cv.style.boxShadow='0 6px 18px rgba(0,0,0,.18)';cv.style.height='auto';
+ $('pvStage').innerHTML='';$('pvStage').appendChild(cv);
+ $('pvInfo').textContent=`דף ${S.sheet+1} מתוך ${S.sheets}`+(S.set.copies>1?` · ${S.set.copies} עותקים`:'');
+ $('pvNext').disabled=S.sheet>=S.sheets-1;$('pvPrev').disabled=S.sheet<=0;
+ updateDock();
+}
+function sheetGo(d){if(!S.sheets)return;S.sheet=Math.max(0,Math.min(S.sheets-1,S.sheet+d));preview()}
+function paperCount(){const n=S.sheets;return S.set.duplex==='none'?n*S.set.copies:Math.ceil(n/2)*S.set.copies}
+function updateDock(){
+ const b=$('printBtn'),pc=paperCount();
+ const sum=S.sel.length&&S.sheets?(S.set.duplex==='manual'?`${pc} דפי נייר, שני צדדים`:`${pc} ${pc===1?'דף':'דפים'}`):'';
+ b.innerHTML=`${ic('printer')}הדפס${sum?` <span class="sum">· ${sum}</span>`:''}`;b.disabled=!S.sel.length;
+}
+
+/* ---------- קבצים ועמודים במסך ---------- */
+function docChanged(){S.sheet=0;renderFile();if(S.pages.length){renderThumbs();renderSettings();makeThumbs()}changed()}
+function renderFile(){
+ const f=$('fileCard');updateBack();
+ $('dock').style.display=S.tab==='print'&&S.pages.length?'':'none';
+ if(!S.pages.length){
+  f.innerHTML=`<div class="drop"><div class="big">${ic('upload','lg')}</div><b>בחר קובץ להדפסה</b><div class="muted">PDF, תמונות או טקסט – אפשר כמה קבצים יחד</div>
+   <div class="two"><button class="btn" onclick="pick(false)">${ic('file','sm')}בחירת קובץ</button><button class="btn sec" onclick="textOpen(false)">${ic('text','sm')}כתיבת טקסט</button></div></div>`;
+  $('docArea').style.display='none';return;
+ }
+ const n=S.pages.length,groups=S.files.map(()=>({count:0}));
+ S.pages.forEach(p=>{groups[p.src].count++});
+ const live=S.files.map((f,i)=>({f,i,c:groups[i].count})).filter(x=>x.c>0);
+ f.innerHTML=`<h3>${ic('file','sm')}${live.length>1?live.length+' קבצים להדפסה':'קובץ להדפסה'}<span class="tiny" style="margin-inline-start:auto;font-weight:500">${n} ${n===1?'עמוד':'עמודים'} בסך הכול</span></h3>
+  <div class="files">${live.map(x=>`<div class="fi"><div class="pic">${ic(x.f.kind==='img'?'image':x.f.kind==='text'?'text':'file','sm')}</div><div class="grow"><b class="ell" style="display:block;font-size:15px">${esc(x.f.name)}</b><span class="tiny">${x.c} ${x.c===1?'עמוד':'עמודים'}</span></div>${live.length>1?`<button class="xbtn" onclick="removeFile(${x.i})" aria-label="הסר">${ic('x','sm')}</button>`:''}</div>`).join('')}</div>
+  <div class="three"><button class="btn sec" onclick="pick(true)">${ic('plus','sm')}הוסף קובץ</button><button class="btn sec" onclick="textOpen(true)">${ic('text','sm')}הוסף טקסט</button><button class="btn red" onclick="clearAll()">${ic('x','sm')}נקה הכל</button></div>`;
+ $('docArea').style.display='';
+}
+function removeFile(i){
+ const keepIdx=[];S.pages.forEach((p,k)=>{if(p.src!==i)keepIdx.push(k)});
+ const map={};keepIdx.forEach((k,j)=>map[k]=j);
+ S.sel=S.sel.filter(k=>k in map).map(k=>map[k]);
+ const th={};keepIdx.forEach((k,j)=>{if(S.thumbs[k])th[j]=S.thumbs[k]});S.thumbs=th;
+ S.pages=keepIdx.map(k=>S.pages[k]);
+ if(!S.pages.length){clearAll();return}
+ docChanged();
+}
+function clearAll(){
+ S.cleared={files:S.files,pages:S.pages,sel:S.sel,thumbs:S.thumbs};
+ S.files=[];S.pages=[];S.sel=[];S.thumbs={};S.sheets=0;renderFile();
+ snack('הקבצים נוקו','החזר',()=>{const c=S.cleared;if(!c)return;S.files=c.files;S.pages=c.pages;S.sel=c.sel;S.thumbs=c.thumbs;S.cleared=null;docChanged()});
+}
+function renderThumbs(){
+ const set=new Set(S.sel);
+ $('thumbs').innerHTML=S.pages.map((p,i)=>`<button class="th ${set.has(i)?'':'off'}" id="th${i}" onclick="togglePage(${i})" style="aspect-ratio:${(p.w/p.h).toFixed(3)}">${S.thumbs[i]?`<img src="${S.thumbs[i]}">`:'<span class="spin dk"></span>'}<span class="n">${i+1}</span></button>`).join('');
+ updateSel(true);
+}
+let thumbJob=0;
+async function makeThumbs(){
+ const my=++thumbJob, w=Math.round(((innerWidth-60)/4)*(devicePixelRatio||2));
+ for(let i=0;i<S.pages.length;i++){
+  if(my!==thumbJob)return;if(S.thumbs[i])continue;
+  const p=S.pages[i],k=w/p.w,cv=document.createElement('canvas');cv.width=w;cv.height=Math.round(p.h*k);
+  const c=cv.getContext('2d');c.fillStyle='#fff';c.fillRect(0,0,cv.width,cv.height);
+  try{await drawPage(c,p,0,0,k)}catch(e){}
+  S.thumbs[i]=cv.toDataURL('image/jpeg',.7);cv.width=cv.height=0;
+  const e=$('th'+i);if(e){const n=e.querySelector('.n').outerHTML;e.innerHTML=`<img src="${S.thumbs[i]}">`+n}
+ }
+}
+function updateSel(silent){
+ const n=S.pages.length;$('selCount').textContent=`נבחרו ${S.sel.length} מתוך ${n} עמודים`;
+ if(document.activeElement!==$('range'))$('range').value=S.sel.length===n?'':toRange(S.sel);
+ const set=new Set(S.sel);for(let i=0;i<n;i++){const e=$('th'+i);if(e)e.classList.toggle('off',!set.has(i))}
+ if(!silent){S.sheet=0;changed()}
+}
+function togglePage(i){const k=S.sel.indexOf(i);if(k>=0)S.sel.splice(k,1);else{S.sel.push(i);S.sel.sort((a,b)=>a-b)}updateSel()}
+function selAll(on){S.sel=on?S.pages.map((_,i)=>i):[];updateSel()}
+function selParity(odd){S.sel=S.pages.map((_,i)=>i).filter(i=>(i+1)%2===odd);updateSel()}
+function selInvert(){const s=new Set(S.sel);S.sel=S.pages.map((_,i)=>i).filter(i=>!s.has(i));updateSel()}
+function toRange(a){const o=[];for(let i=0;i<a.length;){let j=i;while(j+1<a.length&&a[j+1]===a[j]+1)j++;o.push(j>i?`${a[i]+1}-${a[j]+1}`:`${a[i]+1}`);i=j+1}return o.join(', ')}
+function rangeTyped(){
+ const v=$('range').value.trim(),n=S.pages.length;
+ if(!v){S.sel=S.pages.map((_,i)=>i);updateSel();return}
+ const out=new Set();
+ v.replace(/[–־]/g,'-').split(/[,\s;]+/).forEach(part=>{if(!part)return;const m=part.match(/^(\d*)-(\d*)$/);
+  if(m){let a=m[1]?+m[1]:1,b=m[2]?+m[2]:n;if(a>b)[a,b]=[b,a];for(let i=Math.max(1,a);i<=Math.min(n,b);i++)out.add(i-1)}
+  else if(/^\d+$/.test(part)){const i=+part;if(i>=1&&i<=n)out.add(i-1)}});
+ S.sel=[...out].sort((a,b)=>a-b);updateSel();
+}
+
+/* ---------- טקסט ---------- */
+function textOpen(append){
+ S.ovClosable=true;S.textAppend=!!append;
+ $('ovBody').innerHTML=`<h2>טקסט להדפסה</h2><input class="inp" id="txTitle" placeholder="כותרת (לא חובה)" style="margin:10px 0"><textarea id="txBody" placeholder="כתוב או הדבק כאן…"></textarea><div class="two"><button class="btn" onclick="textGo()">המשך</button><button class="btn ghost" onclick="closeOv()">ביטול</button></div>`;
+ openOv();
+}
+function textGo(){
+ const t=$('txBody').value,ti=$('txTitle').value.trim();if(!t.trim()){toast('לא נכתב טקסט');return}
+ closeOv();tab('print');
+ if(!S.textAppend){S.files=[];S.pages=[];S.sel=[];S.thumbs={}}
+ const old=S.pages.length;addText(ti?ti+'\n\n'+t:t,ti||'טקסט');for(let i=old;i<S.pages.length;i++)S.sel.push(i);docChanged();
+}
+
+/* ---------- הדפסה ---------- */
+async function doPrint(side){
+ if(!S.sel.length){toast('לא נבחרו עמודים');return}
+ if(S.busy)return;S.busy=true;
+ side=side||1;S.manual=S.set.duplex==='manual'?{side}:null;
+ S.ovClosable=false;
+ $('ovBody').innerHTML=`<div class="bigic">${ic('printer','lg')}</div><h2 class="center">מכין להדפסה</h2><div class="center muted" id="jobMsg">מכין את הדפים…</div><div class="bar" id="jobBar"><i></i></div>`;
+ openOv();
+ try{
+  const L=layout(),seq=sequence(L,side);
+  const dpi=seq.length>60?150:200, wpx=Math.round(L.wp/72*dpi);
+  const urls={};let done=0;const uniq=[...new Set(seq.filter(i=>i>=0))];
+  for(const idx of uniq){
+   const cv=await renderSheet(L,idx,wpx);
+   urls[idx]=await new Promise(r=>cv.toBlob(b=>r(URL.createObjectURL(b)),'image/jpeg',.9));
+   cv.width=cv.height=0;done++;
+   $('jobMsg').textContent=`מכין דף ${done} מתוך ${uniq.length}`;$('jobBar').firstChild.style.width=(done*100/uniq.length)+'%';
+   await sleep(0);
+  }
+  const blank='data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+  const area=$('printArea');
+  area.querySelectorAll('img').forEach(i=>{if(i.src.startsWith('blob:'))URL.revokeObjectURL(i.src)});
+  const wmm=S.set.paperW,hmm=S.set.paperH;
+  $('pageStyle').textContent=`@page{size:${wmm}mm ${hmm}mm;margin:0}#printArea .ps{width:${wmm}mm;height:${hmm}mm}`;
+  area.innerHTML=seq.map(i=>`<div class="ps"><img src="${i>=0?urls[i]:blank}"></div>`).join('');
+  await Promise.all([...area.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));
+  S.ovClosable=true;
+  $('ovBody').innerHTML=`<div class="bigic ok">${ic('check','lg')}</div><h2 class="center">${S.manual&&side===2?'צד ב׳ מוכן':'מוכן להדפסה'}</h2><div class="center muted">${seq.length} ${seq.length===1?'דף':'דפים'}. בחלון שייפתח בחר את המדפסת ולחץ "הדפס".</div>
+   <button class="btn block" style="margin-top:16px;min-height:56px;font-size:18px" onclick="printNow()">${ic('printer','sm')}הדפס עכשיו</button>
+   <button class="btn ghost block" style="margin-top:10px" onclick="closeOv()">ביטול</button>`;
+ }catch(e){
+  S.ovClosable=true;
+  $('ovBody').innerHTML=`<div class="bigic bad">${ic('alert','lg')}</div><h2 class="center">ההכנה נכשלה</h2><div class="center muted">${esc((e&&e.message)||'נסה פחות עמודים בכל פעם')}</div><button class="btn block" style="margin-top:16px" onclick="closeOv()">סגור</button>`;
+ }finally{S.busy=false}
+}
+function printNow(){
+ window.print();
+ setTimeout(()=>{
+  if(S.manual&&S.manual.side===1)return manualStep();
+  closeOv();
+ },600);
+}
+function manualStep(){
+ S.ovClosable=true;
+ $('ovBody').innerHTML=`<div class="bigic">${ic('flip','lg')}</div><h2 class="center">אחרי שצד א׳ יצא</h2>
+  <ol class="steps"><li>חכה שכל הדפים יצאו.</li><li>קח את הערימה <b>כמו שהיא, בלי לסדר</b>.</li><li>הוצא מהמגש את הנייר הריק שנשאר בו.</li><li>החזר את הערימה למגש כך ש<b>הצד הריק</b> הוא זה שיודפס, והראש של הדף באותו כיוון כמו קודם.</li><li>לחץ "הכן צד ב׳".</li></ol>
+  <div class="tiny">בפעם הראשונה כדאי לנסות על 2–4 דפים: סמן בעט חץ קטן בראש הדף העליון, וכך תראה על איזה צד ובאיזה כיוון המדפסת מדפיסה. אם הצד השני יצא בסדר הפוך, שנה כאן:</div>
+  <div class="tog"><span>צד ב׳ בסדר הפוך</span><button class="sw ${S.set.manualReverse?'on':''}" onclick="S.set.manualReverse=!S.set.manualReverse;this.classList.toggle('on');LS.set('last',S.set)"></button></div>
+  <button class="btn block" style="margin-top:12px" onclick="doPrint(2)">${ic('printer','sm')}הכן צד ב׳</button>
+  <button class="btn ghost block" style="margin-top:10px" onclick="S.manual=null;closeOv()">סיום בלי צד ב׳</button>`;
+}
+
+/* ---------- חלונות, לשוניות, חזרה ---------- */
+function openOv(){$('ov').classList.add('on');$('snack').classList.remove('on');updateBack()}
+function closeOv(){$('ov').classList.remove('on');S.ovClosable=true;updateBack()}
+function updateBack(){$('backBtn').style.display=($('ov').classList.contains('on')||S.tab!=='print'||S.pages.length)?'':'none'}
+function tab(t){
+ document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='t-'+t));
+ document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+ S.tab=t;$('dock').style.display=t==='print'&&S.pages.length?'':'none';scrollTo(0,0);updateBack();
+}
+const App={back(){
+ if($('ov').classList.contains('on')){if(S.ovClosable)closeOv();return true}
+ if(S.tab!=='print'){tab('print');return true}
+ if(S.pages.length){clearAll();return true}
+ return false;
+}};
+
+/* ---------- התחלה ---------- */
+(function init(){
+ const m={'i-pages':'pages','i-eye':'eye','i-sliders':'sliders','i-help':'help','i-home':'home','i-star':'star','i-info':'info','n-print':'file','n-more':'more'};
+ for(const k in m){const e=$(k);if(e)e.innerHTML=ic(m[k],k.startsWith('n-')?'':'sm')}
+ $('pvNext').innerHTML=ic('left');$('pvPrev').innerHTML=ic('right');$('backBtn').innerHTML=ic('right');$('helpBtn').innerHTML=ic('help');
+ $('ver').textContent=VERSION;$('hver').textContent='גרסה '+VERSION;
+ $('howCard').innerHTML=`<div class="pr"><div class="pic">${ic('wifi')}</div><div class="grow"><b>הדפסה דרך AirPrint</b><div class="muted">הטלפון והמדפסת באותה רשת Wi-Fi. בסוף נפתח חלון ההדפסה של הטלפון.</div></div></div>`;
+ renderFile();renderSettings();updateDock();
+ if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+   reg.addEventListener('updatefound',()=>{const w=reg.installing;w&&w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)snack('יש גרסה חדשה','רענן',()=>location.reload(),15000)})});
+  }).catch(()=>{});
+ }
+})();
+</script>
+</body>
+</html>
