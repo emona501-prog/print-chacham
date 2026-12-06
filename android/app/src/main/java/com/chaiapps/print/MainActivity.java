@@ -58,6 +58,11 @@ public class MainActivity extends Activity {
     private final ExecutorService netExec = Executors.newCachedThreadPool();
     private final ExecutorService jobExec = Executors.newSingleThreadExecutor();
     private volatile Doc doc;
+    /** רשימת הקבצים שנבחרו (Uri או String[]{טקסט, כותרת}) */
+    private final List<Object> sources = new ArrayList<>();
+    private List<Object> lastCleared = null;
+    private List<Uri> pendingShare = null;
+    private String pendingText = null;
     private volatile PrintJob job;
     private volatile int previewSeq = 0;
     private boolean pageReady = false;
@@ -145,34 +150,48 @@ public class MainActivity extends Activity {
         } else if (Intent.ACTION_VIEW.equals(a) && i.getData() != null) {
             uris.add(i.getData());
         }
-        if (!uris.isEmpty()) openUris(uris);
-        else if (text != null && !text.trim().isEmpty()) openText(text, "הודעה");
+        boolean hasText = text != null && !text.trim().isEmpty();
+        if (doc != null && (!uris.isEmpty() || hasText)) {
+            // כבר יש קבצים – שואלים אם להוסיף או להחליף
+            pendingShare = uris.isEmpty() ? null : uris;
+            pendingText = uris.isEmpty() ? text : null;
+            emit("shareAsk", "{\"count\":" + Math.max(1, uris.size()) + "}");
+        } else if (!uris.isEmpty()) openUris(uris, false);
+        else if (hasText) openText(text, "הודעה", false);
         i.setAction(Intent.ACTION_MAIN);
     }
 
-    private void openUris(List<Uri> uris) {
-        emit("loading", "{}");
+    private void openUris(List<Uri> uris, boolean append) {
+        List<Object> next = new ArrayList<>();
+        if (append) next.addAll(sources);
+        next.addAll(uris);
+        loadSources(next, append);
+    }
+
+    private void openText(String text, String title, boolean append) {
+        List<Object> next = new ArrayList<>();
+        if (append) next.addAll(sources);
+        next.add(new String[]{text, title});
+        loadSources(next, append);
+    }
+
+    private void loadSources(List<Object> next, boolean append) {
+        emit("loading", "{\"append\":" + append + "}");
         docExec.submit(() -> {
             try {
-                Doc d = Doc.load(this, uris);
-                setDoc(d);
+                Doc d = Doc.loadSources(this, next);
+                synchronized (sources) { sources.clear(); sources.addAll(next); }
+                setDoc(d, append);
             } catch (Exception e) {
                 emitErr("docError", e.getMessage());
+                if (doc != null) emitDoc(doc, true);
             } catch (OutOfMemoryError e) {
                 emitErr("docError", "הקובץ גדול מדי לזיכרון הטלפון");
             }
         });
     }
 
-    private void openText(String text, String title) {
-        emit("loading", "{}");
-        docExec.submit(() -> {
-            try { setDoc(Doc.fromText(text, title)); }
-            catch (Exception e) { emitErr("docError", e.getMessage()); }
-        });
-    }
-
-    private void setDoc(Doc d) {
+    private void setDoc(Doc d, boolean append) {
         Doc old = doc;
         doc = d;
         if (old != null) {
@@ -180,6 +199,10 @@ public class MainActivity extends Activity {
                 if (old.jobsUsing > 0) old.closeWhenFree = true; else old.close();
             }
         }
+        if (d != null) emitDoc(d, append);
+    }
+
+    private void emitDoc(Doc d, boolean append) {
         try {
             JSONObject o = new JSONObject();
             o.put("name", d.name);
@@ -189,9 +212,11 @@ public class MainActivity extends Activity {
                 po.put("w", p.w);
                 po.put("h", p.h);
                 po.put("label", p.label);
+                po.put("src", p.srcIndex);
                 pages.put(po);
             }
             o.put("pages", pages);
+            o.put("append", append);
             emit("doc", o.toString());
         } catch (Exception ignored) {}
     }
@@ -205,8 +230,10 @@ public class MainActivity extends Activity {
         ClipData cd = data.getClipData();
         if (cd != null) for (int k = 0; k < cd.getItemCount(); k++) uris.add(cd.getItemAt(k).getUri());
         else if (data.getData() != null) uris.add(data.getData());
-        if (!uris.isEmpty()) openUris(uris);
+        if (!uris.isEmpty()) openUris(uris, pickAppend);
     }
+
+    private boolean pickAppend = false;
 
     // ---------- תקשורת עם הממשק ----------
 
@@ -244,7 +271,8 @@ public class MainActivity extends Activity {
         public String version() { return BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")"; }
 
         @JavascriptInterface
-        public void pick() {
+        public void pick(boolean append) {
+            pickAppend = append && doc != null;
             main.post(() -> {
                 Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -256,7 +284,44 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void text(String t, String title) { openText(t, title == null || title.isEmpty() ? "טקסט" : title); }
+        public void text(String t, String title, boolean append) {
+            openText(t, title == null || title.isEmpty() ? "טקסט" : title, append && doc != null);
+        }
+
+        /** הקובץ ששותף מבחוץ: להוסיף לרשימה או להחליף */
+        @JavascriptInterface
+        public void acceptShare(boolean append) {
+            List<Uri> u = pendingShare;
+            String t = pendingText;
+            pendingShare = null;
+            pendingText = null;
+            if (u != null) openUris(u, append);
+            else if (t != null) openText(t, "הודעה", append);
+        }
+
+        @JavascriptInterface
+        public void removeSource(int i) {
+            List<Object> next = new ArrayList<>(sources);
+            if (i < 0 || i >= next.size()) return;
+            next.remove(i);
+            if (next.isEmpty()) { clearDoc(); return; }
+            loadSources(next, false);
+        }
+
+        @JavascriptInterface
+        public void clearDoc() {
+            lastCleared = new ArrayList<>(sources);
+            sources.clear();
+            docExec.submit(() -> setDoc(null, false));
+            emit("cleared", "{}");
+        }
+
+        @JavascriptInterface
+        public void restoreDoc() {
+            List<Object> l = lastCleared;
+            lastCleared = null;
+            if (l != null && !l.isEmpty()) loadSources(l, false);
+        }
 
         @JavascriptInterface
         public void thumbs(int width) {

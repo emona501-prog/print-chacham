@@ -44,6 +44,7 @@ final class Doc {
         float w, h;
         int lineStart, lineEnd; // לטקסט
         String label;     // שם הקובץ שממנו הגיע
+        int srcIndex;     // מספר הקובץ ברשימה
     }
 
     static final class PdfSrc {
@@ -91,6 +92,41 @@ final class Doc {
         }
         if (d.pages.isEmpty()) throw new IOException("לא נמצאו עמודים להדפסה");
         d.name = names.size() == 1 ? stripExt(names.get(0)) : names.size() + " קבצים";
+        return d;
+    }
+
+    /** טוען רשימת מקורות: Uri של קובץ, או String[]{טקסט, כותרת}. */
+    static Doc loadSources(Context ctx, List<Object> srcs) throws IOException {
+        Doc d = new Doc();
+        ContentResolver cr = ctx.getContentResolver();
+        File dir = new File(ctx.getCacheDir(), "docs");
+        if (!dir.exists()) dir.mkdirs();
+        List<String> names = new ArrayList<>();
+        for (int k = 0; k < srcs.size(); k++) {
+            Object o = srcs.get(k);
+            int before = d.pages.size();
+            String nm;
+            if (o instanceof String[]) {
+                String[] t = (String[]) o;
+                nm = t[1];
+                d.addText(t[0], nm);
+            } else {
+                Uri u = (Uri) o;
+                nm = displayName(cr, u);
+                File f = new File(dir, System.currentTimeMillis() + "_" + k);
+                try (InputStream in = cr.openInputStream(u); OutputStream out = new FileOutputStream(f)) {
+                    if (in == null) throw new IOException("לא ניתן לפתוח את " + nm);
+                    copy(in, out);
+                } catch (SecurityException e) {
+                    throw new IOException("אין הרשאה לפתוח שוב את " + nm + " – בחר אותו מחדש");
+                }
+                d.addFile(f, cr.getType(u), nm);
+            }
+            for (int i = before; i < d.pages.size(); i++) d.pages.get(i).srcIndex = k;
+            names.add(stripExt(nm));
+        }
+        if (d.pages.isEmpty()) throw new IOException("לא נמצאו עמודים להדפסה");
+        d.name = names.size() == 1 ? names.get(0) : names.get(0) + " ועוד " + (names.size() - 1);
         return d;
     }
 

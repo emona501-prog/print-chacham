@@ -135,15 +135,27 @@ nav button.on{color:var(--navy)}
 ol.steps{padding-inline-start:20px;line-height:1.8;font-size:14.5px;margin:10px 0}
 textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radius:14px;padding:12px;resize:vertical}
 .toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#1B2433;color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;z-index:30;display:none;max-width:90%;text-align:center}
+.hbtn{width:44px;height:44px;border-radius:13px;background:#fff;color:var(--navy);display:grid;place-items:center;position:relative;flex:none;box-shadow:0 2px 8px -4px rgba(30,64,124,.35)}
+.hbtn .badge{position:absolute;top:7px;left:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid #fff}
+.files .fi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.files .fi:first-child{border-top:0}
+.files .fi .pic{width:38px;height:38px;border-radius:11px;background:var(--chip);color:var(--navy);display:grid;place-items:center;flex:none}
+.xbtn{width:36px;height:36px;border-radius:11px;background:#F3F4F7;color:#6B7280;display:grid;place-items:center;flex:none}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.three .btn{padding:10px 6px;font-size:13.5px;min-height:46px;gap:5px}
+.snack{position:fixed;bottom:150px;left:14px;right:14px;background:#1B2433;color:#fff;padding:10px 14px;border-radius:14px;font-size:14.5px;z-index:30;display:none;align-items:center;gap:10px}
+.snack.on{display:flex}
+.snack button{color:#FFD08A;font-weight:800;padding:6px 10px}
 .foot{text-align:center;color:var(--soft);font-size:12.5px;margin:20px 0 6px}
 </style>
 </head>
 <body>
 
 <header>
+  <button class="hbtn" id="backBtn" onclick="App.back()" style="display:none" aria-label="חזרה"></button>
   <img src="logo.png" alt="">
-  <div class="grow"><h1>הדפסה חכמה</h1><small>חי אפליקציות</small></div>
-  <button id="updBtn" class="chip" style="display:none" onclick="Native.update()">עדכון זמין</button>
+  <div class="grow"><h1>הדפסה חכמה</h1><small id="hver">חי אפליקציות</small></div>
+  <button class="hbtn" id="updBtn" onclick="updOpen()" aria-label="עדכון גרסה"></button>
 </header>
 
 <!-- ================= לשונית הדפסה ================= -->
@@ -300,6 +312,7 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 
 <div class="ov" id="ov" onclick="if(event.target===this&&S.ovClosable)closeOv()"><div class="sheet" id="ovBody"></div></div>
 <div class="toast" id="toast"></div>
+<div class="snack" id="snack"><span class="grow" id="snackT"></span><button id="snackB"></button></div>
 
 <script>
 "use strict";
@@ -435,14 +448,19 @@ function sheetGo(d){if(!S.sheets)return;S.sheet=Math.max(0,Math.min(S.sheets-1,S
 /* ---------- מסמך ---------- */
 function renderFile(){
  const f=$('fileCard');
+ updateBack();
  if(!S.doc){
-  f.innerHTML=`<div class="drop"><div class="big">${ic('upload','lg')}</div><b>בחר קובץ להדפסה</b><div class="muted">PDF, תמונות או טקסט</div>
-   <div class="two"><button class="btn" onclick="pick()">${ic('file','sm')}בחירת קובץ</button><button class="btn sec" onclick="textOpen()">${ic('text','sm')}כתיבת טקסט</button></div>
+  f.innerHTML=`<div class="drop"><div class="big">${ic('upload','lg')}</div><b>בחר קובץ להדפסה</b><div class="muted">PDF, תמונות או טקסט – אפשר כמה קבצים יחד</div>
+   <div class="two"><button class="btn" onclick="pick(false)">${ic('file','sm')}בחירת קובץ</button><button class="btn sec" onclick="textOpen()">${ic('text','sm')}כתיבת טקסט</button></div>
    <div class="tiny" style="margin-top:12px">אפשר גם מווטסאפ, מהגלריה או מכל אפליקציה: "שיתוף" ← הדפסה חכמה</div></div>`;
   $('docArea').style.display='none';$('dock').style.display='none';return;
  }
- const n=S.doc.pages.length;
- f.innerHTML=`<div class="row"><div class="pr"><div class="pic">${ic('file')}</div></div><div class="grow"><b class="ell" style="display:block">${esc(S.doc.name)}</b><span class="muted">${n} ${n===1?'עמוד':'עמודים'}</span></div><button class="chip" onclick="pick()">החלפה</button></div>`;
+ const n=S.doc.pages.length, groups=[];
+ S.doc.pages.forEach(p=>{const g=groups[p.src]||(groups[p.src]={label:p.label,count:0});g.count++});
+ const list=groups.filter(Boolean);
+ f.innerHTML=`<h3>${ic('file','sm')}${list.length>1?list.length+' קבצים להדפסה':'קובץ להדפסה'}<span class="tiny" style="margin-inline-start:auto;font-weight:500">${n} ${n===1?'עמוד':'עמודים'} בסך הכול</span></h3>
+  <div class="files">${groups.map((g,i)=>g?`<div class="fi"><div class="pic">${ic(/\.(jpe?g|png|webp|heic|gif)$/i.test(g.label)?'image':'file','sm')}</div><div class="grow"><b class="ell" style="display:block;font-size:15px">${esc(g.label)}</b><span class="tiny">${g.count} ${g.count===1?'עמוד':'עמודים'}</span></div>${list.length>1?`<button class="xbtn" onclick="Native.removeSource(${i})" aria-label="הסר">${ic('x','sm')}</button>`:''}</div>`:'').join('')}</div>
+  <div class="three"><button class="btn sec" onclick="pick(true)">${ic('plus','sm')}הוסף קובץ</button><button class="btn sec" onclick="textOpen(true)">${ic('text','sm')}הוסף טקסט</button><button class="btn red" onclick="clearAll()">${ic('x','sm')}נקה הכל</button></div>`;
  $('docArea').style.display='';$('dock').style.display='';
 }
 function renderThumbs(){
@@ -474,7 +492,19 @@ function rangeTyped(){
  });
  S.sel=[...out].sort((a,b)=>a-b);updateSel();
 }
-function pick(){Native.pick()}
+function pick(append){Native.pick(!!append)}
+function clearAll(){Native.clearDoc()}
+function snack(t,btn,fn,ms){const e=$('snack');$('snackT').textContent=t;const b=$('snackB');b.textContent=btn||'';b.style.display=btn?'':'none';b.onclick=()=>{e.classList.remove('on');fn&&fn()};e.classList.add('on');clearTimeout(e._h);e._h=setTimeout(()=>e.classList.remove('on'),ms||7000)}
+function updateBack(){const show=$('ov').classList.contains('on')||(S.tab&&S.tab!=='print')||!!S.doc;$('backBtn').style.display=show?'':'none'}
+function updOpen(){
+ S.ovClosable=true;$('snack').classList.remove('on');
+ $('ovBody').innerHTML=`<div class="bigic">${ic('refresh','lg')}</div><h2 class="center">עדכון גרסה</h2><div class="center muted">הגרסה שלך: ${esc(Native.version())}</div>
+  ${S.updAvail?'<div class="warn" style="justify-content:center">יש גרסה חדשה להתקנה</div>':''}
+  <div class="center muted" id="updState" style="margin-top:10px"></div>
+  <button class="btn block" style="margin-top:14px" onclick="$('updState').textContent='בודק…';Native.update()">${ic('refresh','sm')}בדוק ועדכן עכשיו</button>
+  <button class="btn ghost block" style="margin-top:10px" onclick="closeOv()">סגור</button>`;
+ $('ov').classList.add('on');updateBack();
+}
 
 /* ---------- מדפסת ---------- */
 const REASONS={'media-empty':'נגמר הנייר – הכנס נייר למגש','media-needed':'צריך להכניס נייר','media-jam':'נייר תקוע במדפסת','toner-low':'הטונר עומד להיגמר','toner-empty':'נגמר הטונר','marker-supply-low':'הטונר/דיו עומד להיגמר','marker-supply-empty':'נגמר הטונר/דיו','door-open':'מכסה פתוח','cover-open':'מכסה פתוח','offline':'המדפסת לא מחוברת','shutdown':'המדפסת כבויה','paused':'המדפסת בהשהיה','input-tray-missing':'מגש הנייר לא במקום','output-area-full':'מגש היציאה מלא','marker-waste-full':'מיכל הפסולת מלא','developer-low':'יחידת הפיתוח שחוקה','opc-near-eol':'התוף עומד להיגמר','opc-life-over':'צריך להחליף תוף','fuser-over-temp':'המדפסת חמה מדי','other':'תקלה במדפסת','spool-area-full':'זיכרון המדפסת מלא'};
@@ -600,7 +630,7 @@ function systemPrint(){openJob('הכנה להדפסה',true);Native.systemPrint(
 function openJob(title,local){
  S.job={title,local:!!local};S.ovClosable=false;
  $('ovBody').innerHTML=`<div class="bigic">${ic('printer','lg')}</div><h2 class="center">${esc(title)}</h2><div class="center muted" id="jobMsg">מתחיל…</div><div class="bar ind" id="jobBar"><i></i></div><div id="jobWarn"></div><button class="btn ghost block" style="margin-top:14px" id="jobBtn" onclick="Native.cancel()">ביטול</button>`;
- $('ov').classList.add('on');
+ $('ov').classList.add('on');updateBack();
 }
 function jobUpdate(j){
  if(!S.job)return;
@@ -635,15 +665,15 @@ function manualStep(){
   <button class="btn block" style="margin-top:12px" onclick="printSide2()">${ic('printer','sm')}הדפס צד ב׳</button>
   <button class="btn ghost block" style="margin-top:10px" onclick="S.manual=null;closeOv()">סיום בלי צד ב׳</button>`;
 }
-function closeOv(){$('ov').classList.remove('on');S.job=null;S.ovClosable=true}
+function closeOv(){$('ov').classList.remove('on');S.job=null;S.ovClosable=true;updateBack()}
 
 /* ---------- טקסט ---------- */
-function textOpen(){
- S.ovClosable=true;
+function textOpen(append){
+ S.ovClosable=true;S.textAppend=!!append;
  $('ovBody').innerHTML=`<h2>טקסט להדפסה</h2><input class="inp" id="txTitle" placeholder="כותרת (לא חובה)" style="margin:10px 0"><textarea id="txBody" placeholder="כתוב או הדבק כאן…"></textarea><div class="two"><button class="btn" onclick="textGo()">המשך</button><button class="btn ghost" onclick="closeOv()">ביטול</button></div>`;
- $('ov').classList.add('on');
+ $('ov').classList.add('on');updateBack();
 }
-function textGo(){const t=$('txBody').value,ti=$('txTitle').value.trim();if(!t.trim()){toast('לא נכתב טקסט');return}closeOv();tab('print');Native.text(ti?ti+'\n\n'+t:t,ti||'טקסט')}
+function textGo(){const t=$('txBody').value,ti=$('txTitle').value.trim();if(!t.trim()){toast('לא נכתב טקסט');return}closeOv();tab('print');Native.text(ti?ti+'\n\n'+t:t,ti||'טקסט',!!S.textAppend)}
 
 /* ---------- ברירות מחדל ---------- */
 function saveDefaults(){const d=Object.assign({},S.set);delete d.copies;LS.set('defaults',d);toast('נשמר. ההגדרות האלה ייבחרו בכל פעם')}
@@ -654,7 +684,7 @@ function tab(t){
  document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='t-'+t));
  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
  $('dock').style.display=t==='print'&&S.doc?'':'none';
- S.tab=t;window.scrollTo(0,0);
+ S.tab=t;window.scrollTo(0,0);updateBack();
  if(t==='printers'){renderPlist();renderInfo();if(!S.printers.length&&!S.searching)discover(false)}
 }
 
@@ -662,14 +692,27 @@ function tab(t){
 const App={
  on(ev,d){
   switch(ev){
-   case 'loading':$('fileCard').innerHTML='<div class="center" style="padding:24px"><span class="spin dk"></span><div class="muted" style="margin-top:10px">פותח את הקובץ…</div></div>';tab('print');break;
-   case 'doc':
-    S.doc=d;S.thumbs={};S.sel=d.pages.map((_,i)=>i);S.sheet=0;closeOv();
+   case 'loading':$('fileCard').innerHTML='<div class="center" style="padding:24px"><span class="spin dk"></span><div class="muted" style="margin-top:10px">'+(d.append?'מוסיף את הקובץ…':'פותח את הקובץ…')+'</div></div>';tab('print');break;
+   case 'doc':{
+    const oldN=d.append&&S.doc?S.doc.pages.length:0, oldSel=S.sel, oldTh=S.thumbs;
+    S.doc=d;S.thumbs={};S.sheet=0;
+    if(oldN){S.sel=oldSel.filter(i=>i<oldN).concat(d.pages.map((_,i)=>i).filter(i=>i>=oldN));for(let i=0;i<oldN;i++)if(oldTh[i])S.thumbs[i]=oldTh[i];if(d.pages.length>oldN)toast('נוספו '+(d.pages.length-oldN)+' עמודים')}
+    else S.sel=d.pages.map((_,i)=>i);
+    closeOv();}
     renderFile();renderThumbs();renderSettings();tab('print');
     Native.thumbs(Math.round(((window.innerWidth-60)/4)*(window.devicePixelRatio||2)));
     break;
-   case 'docError':renderFile();S.ovClosable=true;$('ovBody').innerHTML=`<div class="bigic bad">${ic('alert','lg')}</div><h2 class="center">לא ניתן לפתוח</h2><div class="center muted">${esc(d.msg)}</div><button class="btn block" style="margin-top:16px" onclick="closeOv()">הבנתי</button>`;$('ov').classList.add('on');break;
-   case 'pickCancel':if(!S.doc)renderFile();break;
+   case 'docError':if(!S.doc)renderFile();S.ovClosable=true;$('ovBody').innerHTML=`<div class="bigic bad">${ic('alert','lg')}</div><h2 class="center">לא ניתן לפתוח</h2><div class="center muted">${esc(d.msg)}</div><button class="btn block" style="margin-top:16px" onclick="closeOv()">הבנתי</button>`;$('ov').classList.add('on');updateBack();break;
+   case 'pickCancel':renderFile();break;
+   case 'cleared':
+    S.doc=null;S.sel=[];S.thumbs={};S.sheets=0;renderFile();tab('print');
+    snack('הקבצים נוקו','החזר',()=>Native.restoreDoc());break;
+   case 'shareAsk':
+    S.ovClosable=false;
+    $('ovBody').innerHTML=`<div class="bigic">${ic('file','lg')}</div><h2 class="center">קובץ חדש התקבל</h2><div class="center muted">כבר יש קבצים מוכנים להדפסה. מה לעשות עם החדש?</div>
+     <button class="btn block" style="margin-top:16px" onclick="closeOv();Native.acceptShare(true)">${ic('plus','sm')}להוסיף לרשימה</button>
+     <button class="btn sec block" style="margin-top:10px" onclick="closeOv();Native.acceptShare(false)">להתחיל מחדש רק איתו</button>`;
+    $('ov').classList.add('on');updateBack();break;
    case 'thumb':S.thumbs[d.i]=d.src;{const e=$('th'+d.i);if(e){const n=e.querySelector('.n').outerHTML;e.innerHTML=`<img src="${d.src}">`+n}}break;
    case 'preview':
     if(d.seq!==S.pvSeq)return;
@@ -700,13 +743,14 @@ const App={
     if(!S.searching&&!S.autoRetry){S.autoRetry=true;discover(false)}
     break;
    case 'job':jobUpdate(d);break;
-   case 'update':$('updBtn').style.display='';break;
-   case 'updateMsg':$('updMsg').textContent=d.msg;toast(d.msg);break;
+   case 'update':S.updAvail=true;$('updBtn').innerHTML=ic('refresh')+'<span class="badge"></span>';snack('יש גרסה חדשה לאפליקציה','עדכן',()=>updOpen(),9000);break;
+   case 'updateMsg':$('updMsg').textContent=d.msg;if($('updState'))$('updState').textContent=d.msg;else toast(d.msg);break;
   }
  },
  back(){
   if($('ov').classList.contains('on')){if(S.ovClosable)closeOv();return true}
   if(S.tab&&S.tab!=='print'){tab('print');return true}
+  if(S.doc){clearAll();return true}
   return false;
  }
 };
@@ -716,7 +760,8 @@ window.App=App;
 (function init(){
  fillIcons();
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
- $('ver').textContent=Native.version();
+ $('ver').textContent=Native.version();$('hver').textContent='גרסה '+Native.version().split(' ')[0];
+ $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');
  setScanBtn();renderFile();renderPrinterCard();renderSettings();
  if(S.cur)Native.info(S.cur.uri);
  else if(S.printers.length)selectPrinter(S.printers[0],true);
