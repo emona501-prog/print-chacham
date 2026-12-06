@@ -163,17 +163,42 @@ final class Layout {
         return m;
     }
 
+    /** קנה המידה שבו העמוד נכנס בדיוק למשבצת ("התאם לדף"). */
+    private float fitOf(Cell c) {
+        Doc.Page p = doc.pages.get(c.page);
+        return Math.min(c.rect.width() / p.w, c.rect.height() / p.h);
+    }
+
+    /** קנה המידה בפועל לפי ההגדרה שנבחרה. */
+    private float scaleOf(Cell c) {
+        Doc.Page p = doc.pages.get(c.page);
+        float fit = fitOf(c);
+        switch (s.scale) {
+            case "fill": return Math.max(c.rect.width() / p.w, c.rect.height() / p.h);
+            case "actual": return 1f;
+            case "custom": return fit * s.scalePct / 100f;
+            default: return fit;
+        }
+    }
+
+    /**
+     * מידות התוכן בדף נתון: רוחב וגובה (מ"מ) במצב "התאם לדף", והאחוז בפועל ביחס אליו.
+     * משמש את המסך לקביעת גודל חופשי במ"מ ובצביטה.
+     */
+    float[] fitInfo(int idx) {
+        if (idx < 0 || idx >= sheets.size() || sheets.get(idx).cells.isEmpty()) return null;
+        Cell c = sheets.get(idx).cells.get(0);
+        Doc.Page p = doc.pages.get(c.page);
+        float fit = fitOf(c);
+        if (fit <= 0) return null;
+        float k = 25.4f / 72f;
+        return new float[]{p.w * fit * k, p.h * fit * k, scaleOf(c) / fit * 100f};
+    }
+
     /** המרה מעמוד המקור למשבצת (בנקודות הדף הלוגי). */
     Matrix cellMatrix(Cell c) {
         Doc.Page p = doc.pages.get(c.page);
-        float fit = Math.min(c.rect.width() / p.w, c.rect.height() / p.h);
-        float sc;
-        switch (s.scale) {
-            case "fill": sc = Math.max(c.rect.width() / p.w, c.rect.height() / p.h); break;
-            case "actual": sc = 1f; break;
-            case "custom": sc = fit * s.scalePct / 100f; break;
-            default: sc = fit;
-        }
+        float sc = scaleOf(c);
         Matrix m = new Matrix();
         m.postTranslate(-p.w / 2f, -p.h / 2f);
         m.postScale(sc, sc);

@@ -69,9 +69,18 @@ header small{display:block;color:var(--soft);font-size:12.5px;font-weight:500}
 .range{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:#fff;direction:ltr;text-align:right}
 
 /* תצוגה מקדימה */
-.pv{display:flex;align-items:center;gap:8px}
-.pv .stage{flex:1;display:flex;justify-content:center;align-items:center;min-height:230px;background:#E9E6DD;border-radius:14px;padding:14px}
-.pv img{max-width:100%;max-height:340px;box-shadow:0 6px 18px rgba(0,0,0,.18);background:#fff}
+#pvCard{position:sticky;top:0;z-index:4}
+#pvCard.stuck{margin:0 -14px;border-radius:0 0 18px 18px;padding:8px 12px;box-shadow:0 10px 22px -12px rgba(20,33,61,.55)}
+#pvCard.stuck h3,#pvCard.stuck .pvHint{display:none}
+#pvCard.stuck .pv .stage{min-height:0;padding:8px}
+#pvCard.stuck .pv img{max-height:30vh}
+#pvCard.stuck #pvInfo{margin-top:4px!important;font-size:12.5px}
+.pv{display:flex;align-items:center;gap:8px;position:relative}
+.pv .stage{flex:1;display:flex;justify-content:center;align-items:center;min-height:200px;background:#E9E6DD;border-radius:14px;padding:14px;touch-action:pan-y}
+.pv img{max-width:100%;max-height:min(340px,38vh);box-shadow:0 6px 18px rgba(0,0,0,.18);background:#fff;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.pvBadge{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(27,36,51,.9);color:#fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:700;white-space:nowrap;display:none;z-index:2;direction:rtl}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+.three .inp{padding:10px 8px;text-align:center;direction:ltr}
 .pv .nav{width:40px;height:40px;border-radius:12px;background:var(--chip);color:var(--navy);display:grid;place-items:center}
 .pv .nav:disabled{opacity:.3}
 
@@ -181,14 +190,17 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
       <div class="thumbs" id="thumbs"></div>
     </div>
 
-    <div class="card">
+    <div id="pvMark"></div>
+    <div class="card" id="pvCard">
       <h3><span id="i-eye"></span>כך זה ייראה על הנייר</h3>
       <div class="pv">
         <button class="nav" id="pvPrev" onclick="sheetGo(-1)"></button>
         <div class="stage" id="pvStage"><span class="spin dk"></span></div>
         <button class="nav" id="pvNext" onclick="sheetGo(1)"></button>
+        <div class="pvBadge" id="pvBadge"></div>
       </div>
       <div class="center muted" id="pvInfo" style="margin-top:8px"></div>
+      <div class="center tiny pvHint" style="margin-top:4px">צביטה בשתי אצבעות על הדף מקטינה או מגדילה את התוכן</div>
     </div>
 
     <div class="card" id="setCard">
@@ -225,7 +237,16 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
       </div>
 
       <div class="set"><span class="lbl">גודל התוכן</span><div class="seg" id="seg-scale"></div>
-        <div id="pctRow" style="display:none;margin-top:10px"><div class="row"><input type="range" id="pct" min="25" max="200" step="5" oninput="pct()"><b id="pctV" style="min-width:52px;text-align:center"></b></div></div>
+        <div id="pctRow" style="display:none;margin-top:10px">
+          <div class="row"><input type="range" id="pct" min="5" max="200" step="1" oninput="setPct(+this.value,'pct')"><b id="pctV" style="min-width:58px;text-align:center"></b></div>
+          <div class="three">
+            <div><span class="tiny">רוחב התוכן (מ"מ)</span><input class="inp" id="cwm" type="number" inputmode="decimal" min="1" step="0.5" oninput="sizeTyped('w')"></div>
+            <div><span class="tiny">גובה התוכן (מ"מ)</span><input class="inp" id="chm" type="number" inputmode="decimal" min="1" step="0.5" oninput="sizeTyped('h')"></div>
+            <div><span class="tiny">אחוזים</span><input class="inp" id="pctN" type="number" inputmode="decimal" min="5" max="400" step="1" oninput="sizeTyped('p')"></div>
+          </div>
+          <div class="tiny" style="margin-top:8px">הרוחב והגובה נשמרים ביחס המקורי. אפשר גם לצבוט את הדף בתצוגה למעלה. 100% = התוכן ממלא את הדף.</div>
+          <div class="chips" style="margin-top:8px"><button class="chip" onclick="setPct(50)">50%</button><button class="chip" onclick="setPct(75)">75%</button><button class="chip" onclick="setPct(100)">100%</button></div>
+        </div>
       </div>
 
       <div id="adv" style="display:none">
@@ -368,7 +389,7 @@ const SEGS={
  color:[[true,'צבע'],[false,'שחור-לבן']],
  orientation:[['auto','אוטומטי'],['portrait','לאורך'],['landscape','לרוחב']],
  nup:[[1,'1'],[2,'2'],[4,'4'],[6,'6'],[9,'9'],[16,'16']],
- scale:[['fit','התאם לדף'],['fill','מלא את הדף'],['actual','גודל אמיתי'],['custom','אחוזים']],
+ scale:[['fit','התאם לדף'],['fill','מלא את הדף'],['actual','גודל אמיתי'],['custom','חופשי']],
  duplex:[['none','צד אחד'],['long','אוטומטי'],['short','לרוחב'],['manual','ידני']],
  darkness:[[-2,'חיסכון+'],[-1,'חיסכון'],[0,'רגיל'],[1,'כהה'],[2,'כהה+']],
  quality:[[3,'טיוטה'],[4,'רגילה'],[5,'גבוהה']]
@@ -377,7 +398,7 @@ function renderSegs(){
  for(const k in SEGS){
   const el=$('seg-'+k); if(!el)continue;
   el.innerHTML=SEGS[k].map(([v,t],i)=>`<button data-i="${i}" class="${S.set[k]===v?'on':''}">${t}</button>`).join('');
-  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=SEGS[k][+b.dataset.i][0];S.set[k]=v;if(k==='duplex')S.manual=null;changed();renderSettings()});
+  el.querySelectorAll('button').forEach(b=>b.onclick=()=>{const v=SEGS[k][+b.dataset.i][0];if(k==='scale'&&v==='custom'&&S.set.scale!=='custom'&&S.effPct)S.set.scalePct=clampPct(S.effPct);S.set[k]=v;if(k==='duplex')S.manual=null;changed();renderSettings()});
  }
 }
 function sw(k){S.set[k]=!S.set[k];changed();renderSettings()}
@@ -414,7 +435,7 @@ function renderSettings(){
  $('sw-reverse').classList.toggle('on',!!s.reverse);$('sw-collate').classList.toggle('on',!!s.collate);
  $('collateRow').style.display=s.copies>1?'':'none';
  $('copies').value=s.copies;
- $('pctRow').style.display=s.scale==='custom'?'':'none';$('pct').value=s.scalePct;$('pctV').textContent=s.scalePct+'%';
+ $('pctRow').style.display=s.scale==='custom'?'':'none';syncSize();
  $('mar').value=s.margin;$('marV').textContent=s.margin;
  $('adv').style.display=S.adv?'':'none';
  $('advBtn').innerHTML=(S.adv?'פחות הגדרות':'עוד הגדרות')+ic(S.adv?'up':'down','sm');
@@ -423,7 +444,56 @@ function toggleAdv(){S.adv=!S.adv;renderSettings()}
 function copies(d){let v=d?S.set.copies+d:parseInt($('copies').value)||1;S.set.copies=Math.max(1,Math.min(999,v));changed();renderSettings()}
 function paperChanged(){const k=$('paper').value;S.set.paper=k;const p=PAPERS.find(x=>x[0]===k);if(k!=='custom'){S.set.paperW=p[2];S.set.paperH=p[3]}changed();renderSettings()}
 function customSize(){const w=parseFloat($('cw').value),h=parseFloat($('ch').value);if(w>=50&&h>=50){S.set.paperW=w;S.set.paperH=h;changed()}}
-function pct(){S.set.scalePct=+$('pct').value;$('pctV').textContent=S.set.scalePct+'%';changed()}
+/* גודל חופשי של התוכן: אחוזים, מ"מ או צביטה בתצוגה */
+const clampPct=v=>Math.max(5,Math.min(400,Math.round(v*10)/10));
+const num1=v=>String(Math.round(v*10)/10);
+function sizeText(){const p=S.set.scalePct;return num1(p)+'%'+(S.fitW?` · \u2066${num1(S.fitW*p/100)}×${num1(S.fitH*p/100)}\u2069 מ"מ`:'')}
+function syncSize(src){
+ const p=S.set.scalePct,a=document.activeElement;
+ const sl=$('pct');if(src!=='pct'){sl.max=Math.max(200,Math.ceil(p/50)*50);sl.value=p}
+ $('pctV').textContent=num1(p)+'%';
+ if(src!=='p'||a!==$('pctN'))$('pctN').value=num1(p);
+ if(src!=='w'||a!==$('cwm'))$('cwm').value=S.fitW?num1(S.fitW*p/100):'';
+ if(src!=='h'||a!==$('chm'))$('chm').value=S.fitH?num1(S.fitH*p/100):'';
+}
+function setPct(v,src){if(!(v>0))return;S.set.scale='custom';S.set.scalePct=clampPct(v);if(src)syncSize(src);else renderSettings();changed()}
+function sizeTyped(k){
+ const v=parseFloat($(k==='w'?'cwm':k==='h'?'chm':'pctN').value);
+ if(!(v>0))return;
+ if(k==='p')setPct(v,'p');
+ else if(k==='w'&&S.fitW)setPct(v/S.fitW*100,'w');
+ else if(k==='h'&&S.fitH)setPct(v/S.fitH*100,'h');
+}
+/* צביטה על התצוגה המקדימה */
+function initPinch(){
+ const st=$('pvStage'),bd=$('pvBadge');let pin=null,last=0;
+ const dist=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+ st.addEventListener('touchstart',e=>{
+  if(e.touches.length!==2||!S.doc||!S.sel.length)return;
+  e.preventDefault();
+  const start=S.set.scale==='custom'?S.set.scalePct:(S.effPct||100);
+  pin={d:Math.max(10,dist(e)),p:start};
+  if(S.set.scale!=='custom'){S.set.scale='custom';S.set.scalePct=clampPct(start);renderSettings()}
+  bd.textContent=sizeText();bd.style.display='block';
+ },{passive:false});
+ st.addEventListener('touchmove',e=>{
+  if(!pin||e.touches.length!==2)return;
+  e.preventDefault();
+  S.set.scalePct=clampPct(pin.p*dist(e)/pin.d);
+  syncSize();bd.textContent=sizeText();
+  const now=Date.now();if(now-last>130){last=now;clearTimeout(pvTimer);preview()}
+ },{passive:false});
+ const end=e=>{if(!pin||e.touches.length>=2)return;pin=null;changed();setTimeout(()=>{bd.style.display='none'},900)};
+ st.addEventListener('touchend',end);st.addEventListener('touchcancel',end);
+}
+/* התצוגה נשארת מוצמדת למעלה בזמן שגוללים בהגדרות */
+function initSticky(){
+ const mk=$('pvMark'),card=$('pvCard');let on=false,tick=false;
+ const upd=()=>{tick=false;if($('docArea').style.display==='none'||S.tab&&S.tab!=='print'){if(on){on=false;card.classList.remove('stuck')}return}
+  const t=mk.getBoundingClientRect().top;
+  if(!on&&t<-24){on=true;card.classList.add('stuck')}else if(on&&t>=0){on=false;card.classList.remove('stuck')}};
+ window.addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(upd)}},{passive:true});
+}
 function margin(){S.set.margin=+$('mar').value;$('marV').textContent=S.set.margin;changed()}
 
 /* ---------- הגדרות לשליחה ---------- */
@@ -717,6 +787,9 @@ const App={
    case 'preview':
     if(d.seq!==S.pvSeq)return;
     S.sheets=d.sheets;S.paper=d.paper;S.sheet=d.sheet;
+    S.fitW=d.fitW||0;S.fitH=d.fitH||0;S.effPct=d.effPct||0;
+    if(S.set.scale==='custom')syncSize(document.activeElement===$('cwm')?'w':document.activeElement===$('chm')?'h':document.activeElement===$('pctN')?'p':'');
+    if($('pvBadge').style.display==='block')$('pvBadge').textContent=sizeText();
     $('pvStage').innerHTML=d.src?`<img src="${d.src}">`:'';
     $('pvInfo').textContent=d.sheets?`דף ${d.sheet+1} מתוך ${d.sheets}`+(S.set.copies>1?` · ${S.set.copies} עותקים`:''):'';
     $('pvNext').disabled=d.sheet>=d.sheets-1;$('pvPrev').disabled=d.sheet<=0;
@@ -758,7 +831,7 @@ window.App=App;
 
 /* ---------- התחלה ---------- */
 (function init(){
- fillIcons();
+ fillIcons();initPinch();initSticky();
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
  $('ver').textContent=Native.version();$('hver').textContent='גרסה '+Native.version().split(' ')[0];
  $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');

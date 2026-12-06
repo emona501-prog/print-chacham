@@ -14,7 +14,7 @@ final class Settings {
     boolean rtl = true;
     boolean border = false;
     String scale = "fit";               // fit / fill / actual / custom
-    int scalePct = 100;
+    float scalePct = 100;             // אחוז מתוך "התאם לדף"
     float margin = 4;                   // מ"מ
     int copies = 1;
     boolean collate = true;
@@ -53,7 +53,7 @@ final class Settings {
             s.rtl = o.optBoolean("rtl", true);
             s.border = o.optBoolean("border", false);
             s.scale = o.optString("scale", "fit");
-            s.scalePct = Math.max(10, Math.min(400, o.optInt("scalePct", 100)));
+            s.scalePct = (float) Math.max(5, Math.min(400, o.optDouble("scalePct", 100)));
             s.margin = (float) Math.max(0, Math.min(40, o.optDouble("margin", 4)));
             s.copies = Math.max(1, Math.min(999, o.optInt("copies", 1)));
             s.collate = o.optBoolean("collate", true);

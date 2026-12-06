@@ -359,6 +359,12 @@ public class MainActivity extends Activity {
                     int idx = Math.max(0, Math.min(sheet, lay.sheets.size() - 1));
                     o.put("sheet", idx);
                     if (!lay.sheets.isEmpty()) {
+                        float[] fi = lay.fitInfo(idx);
+                        if (fi != null) {
+                            o.put("fitW", Math.round(fi[0] * 10) / 10.0);
+                            o.put("fitH", Math.round(fi[1] * 10) / 10.0);
+                            o.put("effPct", Math.round(fi[2] * 10) / 10.0);
+                        }
                         Bitmap b = lay.preview(idx, width);
                         o.put("src", b64(b, 80));
                         b.recycle();
