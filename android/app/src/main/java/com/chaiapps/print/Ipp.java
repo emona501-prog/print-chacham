@@ -173,6 +173,7 @@ final class Ipp {
         r.requestId = in.readInt();
         Map<String, List<Object>> cur = null;
         List<Object> last = null;
+        try {
         while (true) {
             int tag;
             try { tag = in.readUnsignedByte(); } catch (EOFException e) { break; }
@@ -199,6 +200,10 @@ final class Ipp {
                 cur.put(name, last);
             }
             if (last != null && value != null) last.add(value);
+        }
+        } catch (IOException | RuntimeException e) {
+            // יש מדפסות ששולחות תשובה לא תקנית בסוף – שומרים את מה שכבר נקרא
+            if (r.groups.isEmpty()) throw e instanceof IOException ? (IOException) e : new IOException(e);
         }
         return r;
     }

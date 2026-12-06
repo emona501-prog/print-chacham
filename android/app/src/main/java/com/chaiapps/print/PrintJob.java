@@ -125,7 +125,7 @@ final class PrintJob {
         float dpi = caps.dpi;
         int w = Math.round(lay.wp / 72f * dpi), h = Math.round(lay.hp / 72f * dpi);
         int bpp = color ? 3 : 1;
-        int bandH = Math.max(32, Math.min(h, 6_000_000 / (w * 4)));
+        int bandH = Math.max(32, Math.min(h, 40_000_000 / (w * 4)));
         Bitmap band = Bitmap.createBitmap(w, bandH, Bitmap.Config.ARGB_8888);
         int[] row = new int[w];
         byte[] line = new byte[w * bpp];
