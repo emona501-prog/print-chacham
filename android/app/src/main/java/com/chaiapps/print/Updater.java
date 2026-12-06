@@ -27,6 +27,11 @@ final class Updater {
     static final String API_LATEST =
             "https://api.github.com/repos/emona501-prog/print-chacham/releases/latest";
 
+    private static volatile Progress last;
+
+    /** הודעה מתהליך ההתקנה (מגיעה מ-InstallReceiver). */
+    static void report(String msg) { tell(last, msg); }
+
     private static void tell(Progress p, String msg) {
         if (p != null) new Handler(Looper.getMainLooper()).post(() -> p.say(msg));
     }
@@ -69,6 +74,7 @@ final class Updater {
         new Thread(() -> {
             final Handler main = new Handler(Looper.getMainLooper());
             try {
+                last = p;
                 main.post(() -> { if (p != null) p.say("מוריד עדכון…"); });
                 File out = new File(a.getExternalCacheDir(), "update-print.apk");
                 HttpURLConnection c = (HttpURLConnection) new URL(URL_APK).openConnection();
@@ -110,10 +116,42 @@ final class Updater {
         if (pending == null) return;
         if (android.os.Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) return;
         File f = pending; pending = null;
-        if (f.exists()) install(a, f);
+        if (f.exists()) legacyInstall(a, f);
     }
 
+    /**
+     * התקנה דרך מתקין החבילות של המערכת, בתוך האפליקציה.
+     * באנדרואיד 12 ומעלה, אחרי העדכון הראשון, העדכונים הבאים מותקנים בלי שום חלון אישור.
+     */
     private static void install(android.content.Context a, File apk) {
+        try {
+            android.content.pm.PackageInstaller pi = a.getPackageManager().getPackageInstaller();
+            android.content.pm.PackageInstaller.SessionParams sp = new android.content.pm.PackageInstaller.SessionParams(
+                    android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+            sp.setAppPackageName(a.getPackageName());
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                sp.setRequireUserAction(android.content.pm.PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
+            int id = pi.createSession(sp);
+            try (android.content.pm.PackageInstaller.Session s = pi.openSession(id)) {
+                try (InputStream in = new java.io.FileInputStream(apk);
+                     java.io.OutputStream out = s.openWrite("base.apk", 0, apk.length())) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    s.fsync(out);
+                }
+                Intent cb = new Intent(a, InstallReceiver.class).setAction("com.chaiapps.print.INSTALL_RESULT");
+                int fl = android.app.PendingIntent.FLAG_UPDATE_CURRENT
+                        | (android.os.Build.VERSION.SDK_INT >= 31 ? android.app.PendingIntent.FLAG_MUTABLE : 0);
+                s.commit(android.app.PendingIntent.getBroadcast(a, id, cb, fl).getIntentSender());
+            }
+        } catch (Exception e) {
+            legacyInstall(a, apk);
+        }
+    }
+
+    /** הדרך הישנה (פתיחת קובץ ההתקנה) – רק אם ההתקנה הפנימית לא אפשרית. */
+    private static void legacyInstall(android.content.Context a, File apk) {
         try {
             if (android.os.Build.VERSION.SDK_INT >= 26 && !a.getPackageManager().canRequestPackageInstalls()) {
                 pending = apk;   // אחרי שמאשרים "התקנה ממקור לא ידוע" – ממשיכים אוטומטית

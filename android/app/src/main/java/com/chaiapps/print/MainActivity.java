@@ -501,6 +501,21 @@ public class MainActivity extends Activity {
             }, false);
         }
 
+        /** רשימת המדפסות מהמסך – נשמרת גם עבור שירות ההדפסה של אנדרואיד */
+        @JavascriptInterface
+        public void syncPrinters(String listJson, String curUri) {
+            SmartPrintService.savePrinters(MainActivity.this, listJson, curUri);
+        }
+
+        /** פתיחת הגדרות ההדפסה של הטלפון, כדי להפעיל שם את "הדפסה חכמה" */
+        @JavascriptInterface
+        public void printSettings() {
+            main.post(() -> {
+                try { startActivity(new Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)); }
+                catch (Exception e) { Toast.makeText(MainActivity.this, "פתח: הגדרות ← חיבורים ← הגדרות חיבור נוספות ← הדפסה", Toast.LENGTH_LONG).show(); }
+            });
+        }
+
         @JavascriptInterface
         public void exit() { main.post(MainActivity.this::finish); }
     }

@@ -311,6 +311,12 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
     <div class="two"><button class="btn sec" onclick="saveDefaults()">שמור כברירת מחדל</button><button class="btn ghost" onclick="resetDefaults()">איפוס</button></div>
   </div>
   <div class="card">
+    <h3>הדפסה מכל אפליקציה</h3>
+    <div class="muted">אפשר להפוך את "הדפסה חכמה" לשירות ההדפסה של הטלפון. אחרי ההפעלה, בכל אפליקציה שיש בה "הדפס" (כרום, Gmail, קבצים) המדפסת שלך תופיע ברשימה.</div>
+    <button class="btn sec block" style="margin-top:10px" onclick="Native.printSettings()">פתיחת הגדרות ההדפסה</button>
+    <div class="tiny" style="margin-top:8px">במסך שנפתח: לחץ על "הדפסה חכמה" והדלק אותה. הגדרות נוספות (עמודים בדף, הכפלה, גודל, חיסכון בטונר) נמצאות במסך ההדפסה תחת "עוד אפשרויות".</div>
+  </div>
+  <div class="card">
     <h3><span id="i-text"></span>הדפסת טקסט</h3>
     <div class="muted">כתוב או הדבק טקסט וקבל אותו כדף מסודר להדפסה.</div>
     <button class="btn sec block" style="margin-top:10px" onclick="textOpen()">כתיבת טקסט להדפסה</button>
@@ -374,7 +380,9 @@ function fillIcons(){
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(m,ms){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._h);t._h=setTimeout(()=>t.style.display='none',ms||2600)}
-const LS={get(k,d){try{const v=localStorage.getItem('pc_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pc_'+k,JSON.stringify(v))}catch(e){}}};
+const LS={get(k,d){try{const v=localStorage.getItem('pc_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('pc_'+k,JSON.stringify(v))}catch(e){}if(k==='printers'||k==='cur')setTimeout(syncNative,0)}};
+/* רשימת המדפסות עוברת גם לשירות ההדפסה של אנדרואיד */
+function syncNative(){try{Native.syncPrinters(JSON.stringify(S.printers||[]),S.cur?S.cur.uri:'')}catch(e){}}
 
 /* ---------- נתונים ---------- */
 const PAPERS=[
@@ -578,12 +586,13 @@ function pick(append){Native.pick(!!append)}
 function clearAll(){Native.clearDoc()}
 function snack(t,btn,fn,ms){const e=$('snack');$('snackT').textContent=t;const b=$('snackB');b.textContent=btn||'';b.style.display=btn?'':'none';b.onclick=()=>{e.classList.remove('on');fn&&fn()};e.classList.add('on');clearTimeout(e._h);e._h=setTimeout(()=>e.classList.remove('on'),ms||7000)}
 function updateBack(){const show=$('ov').classList.contains('on')||(S.tab&&S.tab!=='print')||!!S.doc;$('backBtn').style.display=show?'':'none'}
+function updGo(){if($('updState'))$('updState').textContent='בודק…';Native.update()}
 function updOpen(){
  S.ovClosable=true;$('snack').classList.remove('on');
  $('ovBody').innerHTML=`<div class="bigic">${ic('refresh','lg')}</div><h2 class="center">עדכון גרסה</h2><div class="center muted">הגרסה שלך: ${esc(Native.version())}</div>
   ${S.updAvail?'<div class="warn" style="justify-content:center">יש גרסה חדשה להתקנה</div>':''}
   <div class="center muted" id="updState" style="margin-top:10px"></div>
-  <button class="btn block" style="margin-top:14px" onclick="$('updState').textContent='בודק…';Native.update()">${ic('refresh','sm')}בדוק ועדכן עכשיו</button>
+  <button class="btn block" style="margin-top:14px" onclick="updGo()">${ic('refresh','sm')}בדוק ועדכן עכשיו</button>
   <button class="btn ghost block" style="margin-top:10px" onclick="closeOv()">סגור</button>`;
  $('ov').classList.add('on');updateBack();
 }
@@ -830,7 +839,7 @@ const App={
     if(!S.searching&&!S.autoRetry){S.autoRetry=true;discover(false)}
     break;
    case 'job':jobUpdate(d);break;
-   case 'update':S.updAvail=true;$('updBtn').innerHTML=ic('refresh')+'<span class="badge"></span>';snack('יש גרסה חדשה לאפליקציה','עדכן',()=>updOpen(),9000);break;
+   case 'update':S.updAvail=true;$('updBtn').innerHTML=ic('refresh')+'<span class="badge"></span>';snack('יש גרסה חדשה לאפליקציה','עדכן',()=>{updOpen();updGo()},12000);break;
    case 'updateMsg':$('updMsg').textContent=d.msg;if($('updState'))$('updState').textContent=d.msg;else toast(d.msg);break;
   }
  },
@@ -846,6 +855,7 @@ window.App=App;
 /* ---------- התחלה ---------- */
 (function init(){
  fillIcons();initPinch();initSticky();
+ syncNative();
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
  $('ver').textContent=Native.version();$('hver').textContent='גרסה '+Native.version().split(' ')[0];
  $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');

@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <application
         android:label="הדפסה חכמה"
@@ -47,6 +48,30 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
+
+        <!-- שירות הדפסה: מופיע בהגדרות ← הדפסה, ומאפשר להדפיס מכל אפליקציה -->
+        <service
+            android:name=".SmartPrintService"
+            android:exported="true"
+            android:label="הדפסה חכמה"
+            android:permission="android.permission.BIND_PRINT_SERVICE">
+            <intent-filter>
+                <action android:name="android.printservice.PrintService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.printservice"
+                android:resource="@xml/printservice" />
+        </service>
+
+        <activity
+            android:name=".SvcOptionsActivity"
+            android:exported="true"
+            android:label="הדפסה חכמה"
+            android:theme="@android:style/Theme.DeviceDefault.Light.Dialog" />
+
+        <receiver
+            android:name=".InstallReceiver"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
