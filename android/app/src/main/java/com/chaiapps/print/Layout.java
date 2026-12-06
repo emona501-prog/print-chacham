@@ -40,16 +40,47 @@ final class Layout {
         build();
     }
 
-    private static int[][] grids(int n) {
-        switch (n) {
-            case 2: return new int[][]{{2, 1}, {1, 2}};
-            case 4: return new int[][]{{2, 2}};
-            case 6: return new int[][]{{3, 2}, {2, 3}};
-            case 8: return new int[][]{{4, 2}, {2, 4}};
-            case 9: return new int[][]{{3, 3}};
-            case 16: return new int[][]{{4, 4}};
-            default: return new int[][]{{1, 1}};
+    /** הסידור הטוב ביותר ל-n משבצות עבור עמוד נתון: {עמודות, שורות, לרוחב(0/1)}. */
+    private int[] bestGrid(int n, Doc.Page ref, float m, float gap) {
+        float best = -1;
+        int bc = 1, br = n, bl = 0, bEmpty = Integer.MAX_VALUE;
+        for (int li = 0; li < 2; li++) {
+            boolean land = li == 1;
+            if (s.orientation.equals("landscape") && !land) continue;
+            if (s.orientation.equals("portrait") && land) continue;
+            float wl = land ? hp : wp, hl = land ? wp : hp;
+            for (int cols = 1; cols <= n; cols++) {
+                int rows = (n + cols - 1) / cols;
+                float cw = (wl - 2 * m - (cols - 1) * gap) / cols;
+                float ch = (hl - 2 * m - (rows - 1) * gap) / rows;
+                if (cw <= 0 || ch <= 0) continue;
+                float fit = Math.min(cw / ref.w, ch / ref.h);
+                int empty = cols * rows - n;
+                if (fit > best * 1.001f || (fit > best * 0.999f && empty < bEmpty)) {
+                    best = fit; bc = cols; br = rows; bl = li; bEmpty = empty;
+                }
+            }
         }
+        return new int[]{bc, br, bl};
+    }
+
+    private Sheet gridSheet(int[] g, float m, float gap, int[] pages, int from, int count, boolean rtl) {
+        boolean land = g[2] == 1;
+        float wl = land ? hp : wp, hl = land ? wp : hp;
+        float cw = (wl - 2 * m - (g[0] - 1) * gap) / g[0];
+        float ch = (hl - 2 * m - (g[1] - 1) * gap) / g[1];
+        Sheet sh = new Sheet();
+        sh.landscape = land;
+        for (int k = 0; k < count; k++) {
+            int row = k / g[0], col = k % g[0];
+            if (rtl) col = g[0] - 1 - col;
+            Cell c = new Cell();
+            c.page = pages.length == 1 ? pages[0] : pages[from + k];
+            float x = m + col * (cw + gap), y = m + row * (ch + gap);
+            c.rect = new RectF(x, y, x + cw, y + ch);
+            sh.cells.add(c);
+        }
+        return sh;
     }
 
     private void build() {
@@ -75,40 +106,18 @@ final class Layout {
             }
             return;
         }
-        Doc.Page ref = doc.pages.get(pg[0]);
-        float best = -1;
-        boolean bestLand = false;
-        int bc = 1, br = 1;
-        for (int li = 0; li < 2; li++) {
-            boolean land = li == 1;
-            if (s.orientation.equals("landscape") && !land) continue;
-            if (s.orientation.equals("portrait") && land) continue;
-            float wl = land ? hp : wp, hl = land ? wp : hp;
-            for (int[] g : grids(s.nup)) {
-                float cw = (wl - 2 * m - (g[0] - 1) * gap) / g[0];
-                float ch = (hl - 2 * m - (g[1] - 1) * gap) / g[1];
-                float fit = Math.min(cw / ref.w, ch / ref.h);
-                if (fit > best + 1e-4f) { best = fit; bestLand = land; bc = g[0]; br = g[1]; }
+        if (s.repeat) {
+            // הכפלה: כל עמוד מקבל דף משלו, ובו אותו עמוד חוזר nup פעמים
+            for (int p : pg) {
+                int[] g = bestGrid(s.nup, doc.pages.get(p), m, gap);
+                sheets.add(gridSheet(g, m, gap, new int[]{p}, 0, s.nup, false));
             }
+            return;
         }
-        float wl = bestLand ? hp : wp, hl = bestLand ? wp : hp;
-        float cw = (wl - 2 * m - (bc - 1) * gap) / bc;
-        float ch = (hl - 2 * m - (br - 1) * gap) / br;
-        int per = bc * br;
-        for (int i = 0; i < pg.length; i += per) {
-            Sheet sh = new Sheet();
-            sh.landscape = bestLand;
-            for (int k = 0; k < per && i + k < pg.length; k++) {
-                int row = k / bc, col = k % bc;
-                if (s.rtl) col = bc - 1 - col;
-                Cell c = new Cell();
-                c.page = pg[i + k];
-                float x = m + col * (cw + gap), y = m + row * (ch + gap);
-                c.rect = new RectF(x, y, x + cw, y + ch);
-                sh.cells.add(c);
-            }
-            sheets.add(sh);
-        }
+        int[] g = bestGrid(s.nup, doc.pages.get(pg[0]), m, gap);
+        int per = g[0] * g[1];
+        for (int i = 0; i < pg.length; i += per)
+            sheets.add(gridSheet(g, m, gap, pg, i, Math.min(per, pg.length - i), s.rtl));
     }
 
     // ---------- סדר ההדפסה ----------

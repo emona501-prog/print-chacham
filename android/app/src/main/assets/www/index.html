@@ -230,8 +230,12 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
       <div class="set"><span class="lbl">כיוון</span><div class="seg" id="seg-orientation"></div></div>
 
       <div class="set"><span class="lbl">עמודים בכל דף</span><div class="seg" id="seg-nup"></div>
+        <div class="tog" style="margin-top:8px"><span>כמות אחרת<br><span class="tiny">כל מספר, למשל 8, 10 או 12</span></span>
+          <div class="step"><button onclick="nupStep(1)">+</button><input id="nupN" type="number" inputmode="numeric" min="1" max="100" onchange="nupStep(0)"><button onclick="nupStep(-1)">−</button></div>
+        </div>
+        <div class="tog"><span>הכפלה<br><span class="tiny">אותו עמוד חוזר וממלא את כל הדף, לפי הכמות שנבחרה</span></span><button class="sw" id="sw-repeat" onclick="toggleRepeat()"></button></div>
         <div id="nupMore" style="display:none">
-          <div class="tog"><span>סדר מימין לשמאל</span><button class="sw" id="sw-rtl" onclick="sw('rtl')"></button></div>
+          <div class="tog" id="rtlRow"><span>סדר מימין לשמאל</span><button class="sw" id="sw-rtl" onclick="sw('rtl')"></button></div>
           <div class="tog"><span>מסגרת סביב כל עמוד</span><button class="sw" id="sw-border" onclick="sw('border')"></button></div>
         </div>
       </div>
@@ -379,7 +383,7 @@ const PAPERS=[
  ['om_folio_210x330mm','Folio',210,330],['na_index-4x6_4x6in','צילום 10×15',101.6,152.4],
  ['iso_dl_110x220mm','מעטפה DL',110,220],['iso_c5_162x229mm','מעטפה C5',162,229],['custom','מידה מותאמת אישית',0,0]];
 const MTYPES={'stationery':'רגיל','stationery-lightweight':'דק','stationery-heavyweight':'עבה','cardstock':'בריסטול / כרטיס','labels':'מדבקות','envelope':'מעטפה','transparency':'שקף','photographic':'נייר צילום','photographic-glossy':'צילום מבריק','stationery-recycled':'ממוחזר','stationery-letterhead':'נייר מכתבים','auto':'אוטומטי','other':'אחר'};
-const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',reverse:false,manualReverse:true};
+const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,repeat:false,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',reverse:false,manualReverse:true};
 const S={doc:null,sel:[],thumbs:{},printers:LS.get('printers',[]),cur:LS.get('cur',null),info:null,caps:null,status:'unknown',
  set:Object.assign({},DEF,LS.get('defaults',{})),sheet:0,sheets:0,paper:0,pvSeq:0,job:null,manual:null,ovClosable:true,adv:false,searching:false};
 S.set.copies=1;
@@ -402,6 +406,8 @@ function renderSegs(){
  }
 }
 function sw(k){S.set[k]=!S.set[k];changed();renderSettings()}
+function nupStep(d){let v=d?S.set.nup+d:parseInt($('nupN').value)||1;S.set.nup=Math.max(1,Math.min(100,v));S.sheet=0;changed();renderSettings()}
+function toggleRepeat(){S.set.repeat=!S.set.repeat;if(S.set.repeat&&S.set.nup<2)S.set.nup=2;S.sheet=0;changed();renderSettings()}
 
 function renderSettings(){
  const c=S.caps, s=S.set;
@@ -430,7 +436,8 @@ function renderSettings(){
  $('paper').innerHTML=PAPERS.map(([k,n])=>`<option value="${k}" ${s.paper===k?'selected':''}>${n}${sup&&k!=='custom'&&!sup.includes(k)?' (לא ברשימת המדפסת)':''}</option>`).join('');
  $('customRow').style.display=s.paper==='custom'?'flex':'none';
  if(s.paper==='custom'){$('cw').value=s.paperW;$('ch').value=s.paperH}
- $('nupMore').style.display=s.nup>1?'':'none';
+ $('nupMore').style.display=s.nup>1?'':'none';$('rtlRow').style.display=s.repeat?'none':'';
+ if(document.activeElement!==$('nupN'))$('nupN').value=s.nup;$('sw-repeat').classList.toggle('on',!!s.repeat);
  $('sw-rtl').classList.toggle('on',!!s.rtl);$('sw-border').classList.toggle('on',!!s.border);
  $('sw-reverse').classList.toggle('on',!!s.reverse);$('sw-collate').classList.toggle('on',!!s.collate);
  $('collateRow').style.display=s.copies>1?'':'none';
@@ -501,7 +508,7 @@ function payload(extra){
  const s=S.set;
  return JSON.stringify(Object.assign({
   pages:S.sel.slice(),paperW:s.paperW,paperH:s.paperH,paperName:s.paper==='custom'?'':s.paper,mediaType:s.mediaType||'',
-  orientation:s.orientation,nup:s.nup,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
+  orientation:s.orientation,nup:s.nup,repeat:!!s.repeat&&s.nup>1,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
   copies:s.copies,collate:s.collate,color:!!s.color&&(!S.caps||S.caps.color),darkness:s.darkness,quality:s.quality,
   duplex:s.duplex,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }

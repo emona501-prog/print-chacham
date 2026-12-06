@@ -11,6 +11,7 @@ final class Settings {
     String mediaType = "";
     String orientation = "auto";        // auto / portrait / landscape
     int nup = 1;
+    boolean repeat = false;             // הכפלה: אותו עמוד ממלא את כל הדף
     boolean rtl = true;
     boolean border = false;
     String scale = "fit";               // fit / fill / actual / custom
@@ -49,7 +50,8 @@ final class Settings {
             s.paperName = o.optString("paperName", "");
             s.mediaType = o.optString("mediaType", "");
             s.orientation = o.optString("orientation", "auto");
-            s.nup = Math.max(1, o.optInt("nup", 1));
+            s.nup = Math.max(1, Math.min(100, o.optInt("nup", 1)));
+            s.repeat = o.optBoolean("repeat", false) && s.nup > 1;
             s.rtl = o.optBoolean("rtl", true);
             s.border = o.optBoolean("border", false);
             s.scale = o.optString("scale", "fit");
