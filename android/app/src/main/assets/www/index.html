@@ -69,12 +69,12 @@ header small{display:block;color:var(--soft);font-size:12.5px;font-weight:500}
 .range{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;background:#fff;direction:ltr;text-align:right}
 
 /* תצוגה מקדימה */
-#pvCard{position:sticky;top:0;z-index:4}
-#pvCard.stuck{margin:0 -14px;border-radius:0 0 18px 18px;padding:8px 12px;box-shadow:0 10px 22px -12px rgba(20,33,61,.55)}
-#pvCard.stuck h3,#pvCard.stuck .pvHint{display:none}
-#pvCard.stuck .pv .stage{min-height:0;padding:8px}
-#pvCard.stuck .pv img{max-height:30vh}
-#pvCard.stuck #pvInfo{margin-top:4px!important;font-size:12.5px}
+/* תצוגה מוצמדת: פס קבוע נפרד למעלה – לא משנה את גובה הדף, ולכן המסך לא קופץ */
+#pvMini{position:fixed;top:0;left:0;right:0;z-index:7;background:#fff;border-radius:0 0 18px 18px;padding:8px 12px 6px;box-shadow:0 10px 22px -12px rgba(20,33,61,.55);display:none}
+#pvMini.on{display:block}
+#pvMini .pv .stage{min-height:0;padding:8px}
+#pvMini .pv img{max-height:28vh}
+#pvMini .info{text-align:center;font-size:12.5px;color:var(--soft);margin-top:4px}
 .pv{display:flex;align-items:center;gap:8px;position:relative}
 .pv .stage{flex:1;display:flex;justify-content:center;align-items:center;min-height:200px;background:#E9E6DD;border-radius:14px;padding:14px;touch-action:pan-y}
 .pv img{max-width:100%;max-height:min(340px,38vh);box-shadow:0 6px 18px rgba(0,0,0,.18);background:#fff;-webkit-user-drag:none;user-select:none;pointer-events:none}
@@ -336,6 +336,7 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 </nav>
 
 <div class="ov" id="ov" onclick="if(event.target===this&&S.ovClosable)closeOv()"><div class="sheet" id="ovBody"></div></div>
+<div id="pvMini"><div class="pv"><button class="nav" id="pvMiniPrev" onclick="sheetGo(-1)"></button><div class="stage" onclick="pvCard.scrollIntoView({behavior:'smooth'})"><img id="pvMiniImg" alt=""></div><button class="nav" id="pvMiniNext" onclick="sheetGo(1)"></button></div><div class="info" id="pvMiniInfo"></div></div>
 <div class="toast" id="toast"></div>
 <div class="snack" id="snack"><span class="grow" id="snackT"></span><button id="snackB"></button></div>
 
@@ -495,11 +496,15 @@ function initPinch(){
 }
 /* התצוגה נשארת מוצמדת למעלה בזמן שגוללים בהגדרות */
 function initSticky(){
- const mk=$('pvMark'),card=$('pvCard');let on=false,tick=false;
- const upd=()=>{tick=false;if($('docArea').style.display==='none'||S.tab&&S.tab!=='print'){if(on){on=false;card.classList.remove('stuck')}return}
-  const t=mk.getBoundingClientRect().top;
-  if(!on&&t<-24){on=true;card.classList.add('stuck')}else if(on&&t>=0){on=false;card.classList.remove('stuck')}};
+ const card=$('pvCard'),mini=$('pvMini');let on=false,tick=false;
+ $('pvMiniPrev').innerHTML=$('pvPrev').innerHTML;$('pvMiniNext').innerHTML=$('pvNext').innerHTML;
+ const upd=()=>{tick=false;
+  const can=$('docArea').style.display!=='none'&&(!S.tab||S.tab==='print')&&!$('ov').classList.contains('on')&&!!$('pvMiniImg').getAttribute('src');
+  const want=can&&card.getBoundingClientRect().bottom<70;
+  if(want!==on){on=want;mini.classList.toggle('on',on)}};
  window.addEventListener('scroll',()=>{if(!tick){tick=true;requestAnimationFrame(upd)}},{passive:true});
+ window.addEventListener('resize',upd);
+ setInterval(upd,700);
 }
 function margin(){S.set.margin=+$('mar').value;$('marV').textContent=S.set.margin;changed()}
 
@@ -798,8 +803,10 @@ const App={
     if(S.set.scale==='custom')syncSize(document.activeElement===$('cwm')?'w':document.activeElement===$('chm')?'h':document.activeElement===$('pctN')?'p':'');
     if($('pvBadge').style.display==='block')$('pvBadge').textContent=sizeText();
     $('pvStage').innerHTML=d.src?`<img src="${d.src}">`:'';
-    $('pvInfo').textContent=d.sheets?`דף ${d.sheet+1} מתוך ${d.sheets}`+(S.set.copies>1?` · ${S.set.copies} עותקים`:''):'';
+    $('pvInfo').textContent=d.sheets?`דף ${d.sheet+1} מתוך ${d.sheets}`+(S.set.nup>1?` · ${S.set.nup} עמודים בכל דף`:'')+(S.set.copies>1?` · ${S.set.copies} עותקים`:''):'';
     $('pvNext').disabled=d.sheet>=d.sheets-1;$('pvPrev').disabled=d.sheet<=0;
+    if(d.src)$('pvMiniImg').src=d.src;else $('pvMiniImg').removeAttribute('src');
+    $('pvMiniInfo').textContent=$('pvInfo').textContent;$('pvMiniNext').disabled=$('pvNext').disabled;$('pvMiniPrev').disabled=$('pvPrev').disabled;
     updateDock();break;
    case 'previewError':$('pvStage').innerHTML='<span class="muted">התצוגה המקדימה נכשלה</span>';break;
    case 'printer':
