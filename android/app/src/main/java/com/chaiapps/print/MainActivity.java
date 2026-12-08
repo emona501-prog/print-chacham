@@ -360,6 +360,7 @@ public class MainActivity extends Activity {
                     o.put("seq", seq);
                     o.put("sheets", lay.sheets.size());
                     o.put("paper", lay.paperCount());
+                    o.put("front", lay.frontCount);
                     int idx = Math.max(0, Math.min(sheet, lay.sheets.size() - 1));
                     o.put("sheet", idx);
                     if (!lay.sheets.isEmpty()) {

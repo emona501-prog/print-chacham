@@ -11,7 +11,9 @@ final class Settings {
     String mediaType = "";
     String orientation = "auto";        // auto / portrait / landscape
     int nup = 1;
-    boolean repeat = false;             // הכפלה: אותו עמוד ממלא את כל הדף
+    boolean repeat = false;
+    boolean frontBack = false;          // קובץ א' מקדימה, קובץ ב' מאחור
+    boolean fbSwap = false;             // החלפה: השני מקדימה             // הכפלה: אותו עמוד ממלא את כל הדף
     boolean rtl = true;
     boolean border = false;
     String scale = "fit";               // fit / fill / actual / custom
@@ -52,6 +54,8 @@ final class Settings {
             s.orientation = o.optString("orientation", "auto");
             s.nup = Math.max(1, Math.min(100, o.optInt("nup", 1)));
             s.repeat = o.optBoolean("repeat", false) && s.nup > 1;
+            s.frontBack = o.optBoolean("frontBack", false);
+            s.fbSwap = o.optBoolean("fbSwap", false);
             s.rtl = o.optBoolean("rtl", true);
             s.border = o.optBoolean("border", false);
             s.scale = o.optString("scale", "fit");

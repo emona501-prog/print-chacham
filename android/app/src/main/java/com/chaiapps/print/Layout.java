@@ -83,10 +83,40 @@ final class Layout {
         return sh;
     }
 
+    /** קובץ א' מקדימה וקובץ ב' מאחור: כמה דפים יש בכל צד (‎-1 = מצב רגיל). */
+    int frontCount = -1, backCount = -1;
+
+    boolean frontBack() { return frontCount >= 0; }
+
     private void build() {
+        int[] pg = s.pages;
+        if (pg.length == 0) return;
+        if (s.frontBack && !s.duplex.equals("none")) {
+            // הקובץ של העמוד הראשון שנבחר = צד קדמי; כל השאר = צד אחורי
+            int first = doc.pages.get(pg[0]).srcIndex;
+            List<Integer> a = new ArrayList<>(), b = new ArrayList<>();
+            for (int p : pg) (doc.pages.get(p).srcIndex == first ? a : b).add(p);
+            if (!b.isEmpty()) {
+                if (s.fbSwap) { List<Integer> t = a; a = b; b = t; }
+                buildFor(toArr(a));
+                frontCount = sheets.size();
+                buildFor(toArr(b));
+                backCount = sheets.size() - frontCount;
+                return;
+            }
+        }
+        buildFor(pg);
+    }
+
+    private static int[] toArr(List<Integer> l) {
+        int[] r = new int[l.size()];
+        for (int i = 0; i < r.length; i++) r[i] = l.get(i);
+        return r;
+    }
+
+    private void buildFor(int[] pg) {
         float m = mm2pt(s.margin);
         float gap = s.nup > 1 ? mm2pt(3) : 0;
-        int[] pg = s.pages;
         if (pg.length == 0) return;
         if (s.nup <= 1) {
             for (int p : pg) {
@@ -125,10 +155,20 @@ final class Layout {
     /** רשימת הדפים לשליחה, לפי עותקים / הפוך / דו-צדדי. -1 = דף ריק. */
     List<Integer> sequence() {
         List<Integer> base = new ArrayList<>();
-        for (int i = 0; i < sheets.size(); i++) base.add(i);
-        if (s.reverse) java.util.Collections.reverse(base);
         boolean auto = s.duplex.equals("long") || s.duplex.equals("short");
         boolean manual = s.duplex.equals("manual");
+        if (frontBack()) {
+            // זוגות: דף n של קובץ א' + דף n של קובץ ב' על הגב שלו (ריק אם אין)
+            int leaves = Math.max(frontCount, backCount);
+            List<int[]> pairs = new ArrayList<>();
+            for (int i = 0; i < leaves; i++)
+                pairs.add(new int[]{i < frontCount ? i : -1, i < backCount ? frontCount + i : -1});
+            if (s.reverse) java.util.Collections.reverse(pairs);
+            for (int[] pr : pairs) { base.add(pr[0]); base.add(pr[1]); }
+        } else {
+            for (int i = 0; i < sheets.size(); i++) base.add(i);
+            if (s.reverse) java.util.Collections.reverse(base);
+        }
         if ((auto || manual) && base.size() % 2 == 1) base.add(-1); // כל עותק מתחיל בדף חדש
         List<Integer> all = new ArrayList<>();
         if (auto || manual) {
@@ -155,6 +195,7 @@ final class Layout {
     /** כמה דפי נייר יצאו בסך הכול. */
     int paperCount() {
         int n = sheets.size();
+        if (frontBack()) return Math.max(frontCount, backCount) * s.copies;
         if (s.duplex.equals("none")) return n * s.copies;
         return ((n + 1) / 2) * s.copies;
     }

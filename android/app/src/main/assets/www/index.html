@@ -145,6 +145,9 @@ ol.steps{padding-inline-start:20px;line-height:1.8;font-size:14.5px;margin:10px 
 textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radius:14px;padding:12px;resize:vertical}
 .toast{position:fixed;bottom:150px;left:50%;transform:translateX(-50%);background:#1B2433;color:#fff;padding:11px 18px;border-radius:14px;font-size:14px;z-index:30;display:none;max-width:90%;text-align:center}
 .hbtn{width:44px;height:44px;border-radius:13px;background:#fff;color:var(--navy);display:grid;place-items:center;position:relative;flex:none;box-shadow:0 2px 8px -4px rgba(30,64,124,.35)}
+.fb{background:#F5F8FF;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
+.fb.on{border-color:var(--navy)}
+.sideTag{display:inline-block;background:var(--navy);color:#fff;font-size:11.5px;font-weight:700;border-radius:8px;padding:1px 8px;margin-bottom:3px}
 .hbtn .badge{position:absolute;top:7px;left:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid #fff}
 .files .fi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .files .fi:first-child{border-top:0}
@@ -392,7 +395,7 @@ const PAPERS=[
  ['om_folio_210x330mm','Folio',210,330],['na_index-4x6_4x6in','צילום 10×15',101.6,152.4],
  ['iso_dl_110x220mm','מעטפה DL',110,220],['iso_c5_162x229mm','מעטפה C5',162,229],['custom','מידה מותאמת אישית',0,0]];
 const MTYPES={'stationery':'רגיל','stationery-lightweight':'דק','stationery-heavyweight':'עבה','cardstock':'בריסטול / כרטיס','labels':'מדבקות','envelope':'מעטפה','transparency':'שקף','photographic':'נייר צילום','photographic-glossy':'צילום מבריק','stationery-recycled':'ממוחזר','stationery-letterhead':'נייר מכתבים','auto':'אוטומטי','other':'אחר'};
-const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,repeat:false,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',reverse:false,manualReverse:true};
+const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,repeat:false,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',frontBack:false,fbSwap:false,reverse:false,manualReverse:true};
 const S={doc:null,sel:[],thumbs:{},printers:LS.get('printers',[]),cur:LS.get('cur',null),info:null,caps:null,status:'unknown',
  set:Object.assign({},DEF,LS.get('defaults',{})),sheet:0,sheets:0,paper:0,pvSeq:0,job:null,manual:null,ovClosable:true,adv:false,searching:false};
 S.set.copies=1;
@@ -431,6 +434,7 @@ function renderSettings(){
  const autoOk=c&&c.duplex;
  db[1].style.display=autoOk?'':'none';db[2].style.display=autoOk?'':'none';
  if(!autoOk&&(s.duplex==='long'||s.duplex==='short')){s.duplex='none';db[0].classList.add('on')}
+ if(s.duplex==='none'&&s.frontBack){s.frontBack=false;renderFile()}
  $('duplexNote').textContent=s.duplex==='manual'?'קודם יודפס צד אחד, ואז תקבל הוראות איך להחזיר את הדפים ולהדפיס את הצד השני':(!autoOk&&c?'למדפסת אין הדפסה דו-צדדית אוטומטית – אפשר להשתמש ב"ידני"':'');
  // איכות
  const q=c&&c.qualities&&c.qualities.length?c.qualities:null;
@@ -517,13 +521,22 @@ function initSticky(){
 function margin(){S.set.margin=+$('mar').value;$('marV').textContent=S.set.margin;changed()}
 
 /* ---------- הגדרות לשליחה ---------- */
+function fileCount(){if(!S.doc)return 0;return new Set(S.doc.pages.map(p=>p.src)).size}
+function firstSrc(){if(!S.doc)return 0;const i=S.sel.length?S.sel[0]:0;return (S.doc.pages[i]||S.doc.pages[0]).src}
+function toggleFrontBack(){
+ S.set.frontBack=!S.set.frontBack;
+ if(S.set.frontBack&&S.set.duplex==='none')S.set.duplex=S.caps&&S.caps.duplex?'long':'manual';
+ if(S.set.frontBack&&!S.set.nup)S.set.nup=1;
+ S.sheet=0;renderFile();renderSettings();changed();
+ if(S.set.frontBack)toast(S.set.duplex==='manual'?'קודם יודפס הקובץ הראשון, ואז תקבל הוראות לקובץ השני':'שני הקבצים יודפסו משני צדי הדף');
+}
 function payload(extra){
  const s=S.set;
  return JSON.stringify(Object.assign({
   pages:S.sel.slice(),paperW:s.paperW,paperH:s.paperH,paperName:s.paper==='custom'?'':s.paper,mediaType:s.mediaType||'',
   orientation:s.orientation,nup:s.nup,repeat:!!s.repeat&&s.nup>1,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
   copies:s.copies,collate:s.collate,color:!!s.color&&(!S.caps||S.caps.color),darkness:s.darkness,quality:s.quality,
-  duplex:s.duplex,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
+  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }
 let pvTimer=0;
 function changed(){LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}
@@ -549,7 +562,8 @@ function renderFile(){
  S.doc.pages.forEach(p=>{const g=groups[p.src]||(groups[p.src]={label:p.label,count:0});g.count++});
  const list=groups.filter(Boolean);
  f.innerHTML=`<h3>${ic('file','sm')}${list.length>1?list.length+' קבצים להדפסה':'קובץ להדפסה'}<span class="tiny" style="margin-inline-start:auto;font-weight:500">${n} ${n===1?'עמוד':'עמודים'} בסך הכול</span></h3>
-  <div class="files">${groups.map((g,i)=>g?`<div class="fi"><div class="pic">${ic(/\.(jpe?g|png|webp|heic|gif)$/i.test(g.label)?'image':'file','sm')}</div><div class="grow"><b class="ell" style="display:block;font-size:15px">${esc(g.label)}</b><span class="tiny">${g.count} ${g.count===1?'עמוד':'עמודים'}</span></div>${list.length>1?`<button class="xbtn" onclick="Native.removeSource(${i})" aria-label="הסר">${ic('x','sm')}</button>`:''}</div>`:'').join('')}</div>
+  <div class="files">${groups.map((g,i)=>g?`<div class="fi"><div class="pic">${ic(/\.(jpe?g|png|webp|heic|gif)$/i.test(g.label)?'image':'file','sm')}</div><div class="grow">${list.length>1&&S.set.frontBack?`<span class="sideTag">${(i===firstSrc())!==!!S.set.fbSwap?'צד א׳ – מקדימה':'צד ב׳ – מאחור'}</span>`:''}<b class="ell" style="display:block;font-size:15px">${esc(g.label)}</b><span class="tiny">${g.count} ${g.count===1?'עמוד':'עמודים'}</span></div>${list.length>1?`<button class="xbtn" onclick="Native.removeSource(${i})" aria-label="הסר">${ic('x','sm')}</button>`:''}</div>`:'').join('')}</div>
+  ${list.length>1?`<div class="fb ${S.set.frontBack?'on':''}"><div class="tog" style="padding:0"><span><b>דו-צדדי: קובץ מקדימה, קובץ מאחור</b><br><span class="tiny">${S.set.frontBack?'הקובץ הראשון יודפס על צד א׳, והשני על הגב של אותם דפים':'למשל עלון: הקובץ הראשון בצד אחד, השני בגב'}</span></span><button class="sw ${S.set.frontBack?'on':''}" onclick="toggleFrontBack()"></button></div>${S.set.frontBack?`<button class="chip" style="margin-top:8px" onclick="S.set.fbSwap=!S.set.fbSwap;S.sheet=0;renderFile();changed()">${ic('flip','sm')} החלף צדדים</button>`:''}</div>`:''}
   <div class="three"><button class="btn sec" onclick="pick(true)">${ic('plus','sm')}הוסף קובץ</button><button class="btn sec" onclick="textOpen(true)">${ic('text','sm')}הוסף טקסט</button><button class="btn red" onclick="clearAll()">${ic('x','sm')}נקה הכל</button></div>`;
  $('docArea').style.display='';$('dock').style.display='';
 }
@@ -720,7 +734,7 @@ function doPrint(){
    ${row('קובץ',S.doc.name)}
    ${row('עמודים',S.sel.length===S.doc.pages.length?`כל ${S.sel.length} העמודים`:`${S.sel.length} מתוך ${S.doc.pages.length}`)}
    ${s.copies>1?row('עותקים',s.copies):''}
-   ${row('נייר',paper+' · '+color+(s.nup>1?` · ${s.nup} עמודים בדף`:'')+(s.duplex==='manual'?' · דו-צדדי ידני':s.duplex!=='none'?' · דו-צדדי':''))}
+   ${row('נייר',paper+' · '+color+(s.nup>1?` · ${s.nup} עמודים בדף`:'')+(s.duplex==='manual'?' · דו-צדדי ידני':s.duplex!=='none'?' · דו-צדדי':'')+(s.frontBack&&fileCount()>1&&s.duplex!=='none'?' · קובץ מקדימה וקובץ מאחור':''))}
    ${row('יצאו',sheets+' '+(sheets===1?'דף נייר':'דפי נייר'))}
   </dl>
   <div class="two" style="margin-top:16px"><button class="btn" style="min-height:54px;font-size:17px" onclick="closeOv();startPrint()">${ic('printer','sm')}הדפס</button><button class="btn ghost" style="min-height:54px" onclick="closeOv()">ביטול</button></div>`;
@@ -797,7 +811,7 @@ function jobUpdate(j){
  }
 }
 function manualStep(){
- $('ovBody').innerHTML=`<div class="bigic">${ic('flip','lg')}</div><h2 class="center">צד א׳ הודפס</h2>
+ $('ovBody').innerHTML=`<div class="bigic">${ic('flip','lg')}</div><h2 class="center">${S.set.frontBack&&fileCount()>1?'הקובץ הראשון הודפס':'צד א׳ הודפס'}</h2>
   <div class="muted center">עכשיו מדפיסים את הצד השני:</div>
   <ol class="steps"><li>חכה שכל הדפים יצאו.</li><li>קח את הערימה <b>כמו שהיא, בלי לסדר</b>.</li><li>הוצא מהמגש את הנייר הריק שנשאר בו.</li><li>החזר את הערימה למגש כך ש<b>הצד הריק</b> הוא זה שיודפס, והראש של הדף באותו כיוון כמו קודם.</li><li>לחץ על "הדפס צד ב׳".</li></ol>
   <div class="tiny">כל מדפסת מזינה קצת אחרת. בפעם הראשונה כדאי לנסות על 2–4 דפים: סמן בעט חץ קטן בראש הדף העליון בערימה, וכך תראה על איזה צד ובאיזה כיוון המדפסת מדפיסה. אם הצד השני יצא בסדר הפוך, שנה כאן:</div>
@@ -861,7 +875,7 @@ const App={
     if(S.set.scale==='custom')syncSize(document.activeElement===$('cwm')?'w':document.activeElement===$('chm')?'h':document.activeElement===$('pctN')?'p':'');
     if($('pvBadge').style.display==='block')$('pvBadge').textContent=sizeText();
     $('pvStage').innerHTML=d.src?`<img src="${d.src}">`:'';
-    $('pvInfo').textContent=d.sheets?`דף ${d.sheet+1} מתוך ${d.sheets}`+(S.set.nup>1?` · ${S.set.nup} עמודים בכל דף`:'')+(S.set.copies>1?` · ${S.set.copies} עותקים`:''):'';
+    $('pvInfo').textContent=d.sheets?(d.front>=0?(d.sheet<d.front?`צד א׳ (מקדימה) · דף ${d.sheet+1} מתוך ${d.front}`:`צד ב׳ (מאחור) · דף ${d.sheet-d.front+1} מתוך ${d.sheets-d.front}`):`דף ${d.sheet+1} מתוך ${d.sheets}`)+(S.set.nup>1?` · ${S.set.nup} עמודים בכל דף`:'')+(S.set.copies>1?` · ${S.set.copies} עותקים`:''):'';
     $('pvNext').disabled=d.sheet>=d.sheets-1;$('pvPrev').disabled=d.sheet<=0;
     if(d.src)$('pvMiniImg').src=d.src;else $('pvMiniImg').removeAttribute('src');
     $('pvMiniInfo').textContent=$('pvInfo').textContent;$('pvMiniNext').disabled=$('pvNext').disabled;$('pvMiniPrev').disabled=$('pvPrev').disabled;
