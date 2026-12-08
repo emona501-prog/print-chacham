@@ -634,11 +634,13 @@ function selectPrinter(p,quiet){
  Native.info(p.uri);
  if(!quiet)toast('נבחרה: '+p.name);
 }
+/* אותה מדפסת? לפי המזהה הקבוע שלה, ואם אין – לפי השם */
+function samePrinter(a,b){if(!a||!b)return false;if(a.uuid&&b.uuid)return a.uuid===b.uuid;return a.host===b.host||(!!a.name&&a.name===b.name)}
 function savePrinter(p){
- const i=S.printers.findIndex(x=>(p.uuid&&x.uuid===p.uuid)||x.host===p.host);
+ const i=S.printers.findIndex(x=>samePrinter(x,p));
  if(i>=0)S.printers[i]=Object.assign(S.printers[i],p);else S.printers.push(p);
  LS.set('printers',S.printers);
- if(S.cur&&((p.uuid&&S.cur.uuid===p.uuid)||S.cur.host===p.host)&&S.cur.uri!==p.uri){S.cur=Object.assign({},S.cur,p);LS.set('cur',S.cur);if(S.status==='offline')Native.info(S.cur.uri)}
+ if(S.cur&&samePrinter(S.cur,p)&&S.cur.uri!==p.uri){S.cur=Object.assign({},S.cur,p);LS.set('cur',S.cur);if(S.status==='offline')Native.info(S.cur.uri)}
 }
 function renderPlist(){
  const l=$('plist');
@@ -739,11 +741,37 @@ function systemPrint(){openJob('הכנה להדפסה',true);Native.systemPrint(
 
 function openJob(title,local){
  S.job={title,local:!!local};S.ovClosable=false;
- $('ovBody').innerHTML=`<div class="bigic">${ic('printer','lg')}</div><h2 class="center">${esc(title)}</h2><div class="center muted" id="jobMsg">מתחיל…</div><div class="bar ind" id="jobBar"><i></i></div><div id="jobWarn"></div><button class="btn ghost block" style="margin-top:14px" id="jobBtn" onclick="Native.cancel()">ביטול</button>`;
+ $('ovBody').innerHTML=`<div class="bigic">${ic('printer','lg')}</div><h2 class="center">${esc(title)}</h2><div class="center muted" id="jobMsg">מתחיל…</div><div class="bar ind" id="jobBar"><i></i></div><div id="jobWarn"></div><button class="btn ghost block" style="margin-top:14px" id="jobBtn" onclick="cancelJob()">ביטול</button>`;
  $('ov').classList.add('on');updateBack();
+}
+/* המדפסת לא ענתה: מחפשים אותה ברשת (אולי קיבלה כתובת חדשה) ומנסים שוב לבד – פעם אחת */
+function cancelJob(){if(S.finding){S.finding=null;clearTimeout(S.findTimer);closeOv();return}Native.cancel()}
+function findAndRetry(){
+ const job=S.job;job.retried=true;
+ $('jobMsg').textContent='המדפסת לא ענתה – מחפש אותה ברשת…';
+ $('jobBar').classList.add('ind');$('jobWarn').innerHTML='';
+ S.finding={found:false,job};
+ if(S.searching){S.searching=false}
+ discover(false);
+ clearTimeout(S.findTimer);S.findTimer=setTimeout(()=>{if(S.finding&&!S.finding.found)findFailed()},70000);
+}
+function foundDuringFind(p){
+ const f=S.finding;if(!f||f.found||!samePrinter(S.cur,p))return;
+ f.found=true;S.finding=null;clearTimeout(S.findTimer);
+ S.cur=Object.assign({},S.cur,p);LS.set('cur',S.cur);syncNative();renderPrinterCard();
+ if(S.job!==f.job)return;
+ $('jobMsg').textContent='המדפסת נמצאה – שולח שוב…';
+ Native.print(S.cur.uri,payload({manualSide:S.manual?S.manual.side:1}));
+ Native.info(S.cur.uri);
+}
+function findFailed(){
+ const f=S.finding;S.finding=null;clearTimeout(S.findTimer);
+ if(!f||S.job!==f.job)return;
+ jobUpdate({stage:'error',code:'notfound',msg:'המדפסת לא נמצאה ברשת.'});
 }
 function jobUpdate(j){
  if(!S.job)return;
+ if(j.stage==='error'&&j.code==='network'&&!S.job.retried&&!S.job.local&&S.cur){findAndRetry();return}
  const msg=$('jobMsg'),bar=$('jobBar'),warn=$('jobWarn'),btn=$('jobBtn');
  if(!msg)return;
  msg.textContent=j.msg||'';
@@ -761,7 +789,9 @@ function jobUpdate(j){
  } else if(j.stage==='error'||j.stage==='cancelled'){
   S.ovClosable=true;
   const err=j.stage==='error';
-  $('ovBody').innerHTML=`<div class="bigic ${err?'bad':''}">${ic(err?'alert':'x','lg')}</div><h2 class="center">${err?'ההדפסה לא הצליחה':'ההדפסה בוטלה'}</h2><div class="center muted">${esc(j.msg||'')}</div>${rs.length?`<div class="warn">${ic('alert','sm')}<span>${rs.map(esc).join('<br>')}</span></div>`:''}
+  const net=err&&(j.code==='network'||j.code==='notfound');
+  $('ovBody').innerHTML=`<div class="bigic ${err?'bad':''}">${ic(err?'alert':'x','lg')}</div><h2 class="center">${err?'ההדפסה לא הצליחה':'ההדפסה בוטלה'}</h2><div class="center muted">${esc(j.msg||'')}</div>
+   ${net?`<ol class="steps" style="font-size:14px"><li>ודא שהמדפסת דולקת. אם היא במצב שינה – לחץ על כפתור ההפעלה שלה.</li><li>חכה שנורית ה-Wi-Fi במדפסת תידלק קבוע (לא מהבהבת).</li><li>ודא שהטלפון מחובר ל-Wi-Fi של הבית (לא לגלישה סלולרית).</li><li>לחץ "נסה שוב". האפליקציה תחפש את המדפסת לבד.</li></ol>`:''}${rs.length?`<div class="warn">${ic('alert','sm')}<span>${rs.map(esc).join('<br>')}</span></div>`:''}
    ${err&&!S.job.local?`<div class="two"><button class="btn sec" onclick="closeOv();doPrint()">נסה שוב</button><button class="btn sec" onclick="closeOv();systemPrint()">דרך אנדרואיד</button></div>`:''}
    <button class="btn ghost block" style="margin-top:12px" onclick="closeOv()">סגור</button>`;
  }
@@ -838,13 +868,17 @@ const App={
     updateDock();break;
    case 'previewError':$('pvStage').innerHTML='<span class="muted">התצוגה המקדימה נכשלה</span>';break;
    case 'printer':
-    savePrinter(d);renderPlist();
+    savePrinter(d);renderPlist();foundDuringFind(d);
     if(!S.cur){selectPrinter(d,true)}
     break;
    case 'probeOk':selectPrinter(S.printers.find(p=>p.uri===d.uri)||d);$('manualIp').value='';break;
    case 'probeFail':toast(d.msg,3500);break;
    case 'discoverDone':
     S.searching=false;setScanBtn();renderPlist();
+    if(S.finding&&!S.finding.found){
+     // לא נמצאה בחיפוש המהיר – סריקה מלאה של הרשת, ואם גם זה לא – הודעה
+     if(!S.finding.full){S.finding.full=true;discover(true)}else findFailed();
+    }
     if(!d.count&&!S.printers.length)$('scanNote').innerHTML='<b>לא נמצאו מדפסות.</b> ודא שהמדפסת דולקת, מחוברת ל-Wi-Fi (נורית ה-Wi-Fi דולקת), ושהטלפון באותה רשת. אפשר גם להוסיף לפי כתובת IP.';
     break;
    case 'info':
