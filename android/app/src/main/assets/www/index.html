@@ -148,6 +148,26 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 .fb{background:#F5F8FF;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
 .fb.on{border-color:var(--navy)}
 .sideTag{display:inline-block;background:var(--navy);color:#fff;font-size:11.5px;font-weight:700;border-radius:8px;padding:1px 8px;margin-bottom:3px}
+#book{position:fixed;inset:0;z-index:25;background:#2B2A27;color:#EDE8DC;display:none;flex-direction:column}
+#book.on{display:flex}
+#book .bkTop{display:flex;align-items:center;gap:10px;padding:12px 14px}
+#book .bkTop b{flex:1;font-size:17px}
+#book .bkBtn{width:44px;height:44px;border-radius:13px;background:rgba(255,255,255,.1);color:#fff;display:grid;place-items:center}
+#book .bkStage{flex:1;display:flex;align-items:center;justify-content:center;padding:10px;min-height:0;perspective:1600px}
+#book .spread{display:flex;direction:ltr;max-width:100%;max-height:100%;box-shadow:0 18px 40px rgba(0,0,0,.5);transition:transform .28s ease,opacity .28s ease}
+#book .spread.turnL{transform:rotateY(14deg) translateX(-30px);opacity:.2}
+#book .spread.turnR{transform:rotateY(-14deg) translateX(30px);opacity:.2}
+#book .pg{background:#fff;position:relative;display:block}
+#book .pg img{display:block;width:100%;height:100%;object-fit:contain}
+#book .pg.blank{background:#FAF8F3}
+#book .pg .num{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:11px;color:#8A8578}
+#book .spread .pg+.pg{box-shadow:inset 8px 0 14px -10px rgba(0,0,0,.35)}
+#book .bkBar{display:flex;align-items:center;gap:10px;padding:8px 14px}
+#book .bkBar .lbl{flex:1;text-align:center;font-weight:700}
+#book .bkOpts{padding:4px 14px calc(14px + env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#book .bkOpts .chip{background:rgba(255,255,255,.12);color:#fff}
+#book .bkOpts .chip.on{background:#F2A93B;color:#2a1a00}
+#book .bkLoad{text-align:center}
 .hbtn .badge{position:absolute;top:7px;left:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid #fff}
 .files .fi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .files .fi:first-child{border-top:0}
@@ -204,6 +224,10 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
       </div>
       <div class="center muted" id="pvInfo" style="margin-top:8px"></div>
       <div class="center tiny pvHint" style="margin-top:4px">צביטה בשתי אצבעות על הדף מקטינה או מגדילה את התוכן</div>
+      <div id="bkOffer" style="display:none" class="fb on" >
+        <div class="row"><div class="grow"><b>זוהה קונטרס מקופל</b><div class="tiny">כל דף A4 לרוחב = שני עמודי A5. אפשר לדפדף ולראות איך החוברת תצא אחרי קיפול.</div></div></div>
+        <button class="btn block" style="margin-top:10px" onclick="bookOpen()"><span id="i-book"></span>דפדוף בקונטרס</button>
+      </div>
     </div>
 
     <div class="card" id="setCard">
@@ -346,6 +370,12 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 
 <div class="ov" id="ov" onclick="if(event.target===this&&S.ovClosable)closeOv()"><div class="sheet" id="ovBody"></div></div>
 <div id="pvMini"><div class="pv"><button class="nav" id="pvMiniPrev" onclick="sheetGo(-1)"></button><div class="stage" onclick="pvCard.scrollIntoView({behavior:'smooth'})"><img id="pvMiniImg" alt=""></div><button class="nav" id="pvMiniNext" onclick="sheetGo(1)"></button></div><div class="info" id="pvMiniInfo"></div></div>
+<div id="book">
+  <div class="bkTop"><button class="bkBtn" onclick="bookClose()" aria-label="סגירה" id="bkX"></button><b>דפדוף בקונטרס</b><span class="tiny" id="bkInfo" style="color:#B9B3A4"></span></div>
+  <div class="bkStage" id="bkStage"></div>
+  <div class="bkBar"><button class="bkBtn" id="bkPrev" onclick="bookGo(-1)"></button><div class="lbl" id="bkLbl"></div><button class="bkBtn" id="bkNext" onclick="bookGo(1)"></button></div>
+  <div class="bkOpts" id="bkOpts"></div>
+</div>
 <div class="toast" id="toast"></div>
 <div class="snack" id="snack"><span class="grow" id="snackT"></span><button id="snackB"></button></div>
 
@@ -353,6 +383,7 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 "use strict";
 /* ---------- אייקונים ---------- */
 const P={
+ book:'<path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5z"/><path d="M12 6v14.5"/>',
  printer:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17" cy="12" r=".6" fill="currentColor"/>',
  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
  upload:'<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
@@ -376,7 +407,7 @@ const P={
 };
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24">${P[n]||''}</svg>`;
 function fillIcons(){
- const m={'i-pages':'pages','i-eye':'eye','i-sliders':'sliders','i-share':'share','i-pdf':'pdf','i-android':'android','i-wifi':'wifi','i-plus':'plus','i-star':'star','i-text':'text','i-info':'info','n-print':'file','n-printer':'printer','n-more':'more'};
+ const m={'i-pages':'pages','i-eye':'eye','i-book':'book','i-sliders':'sliders','i-share':'share','i-pdf':'pdf','i-android':'android','i-wifi':'wifi','i-plus':'plus','i-star':'star','i-text':'text','i-info':'info','n-print':'file','n-printer':'printer','n-more':'more'};
  for(const k in m){const e=document.getElementById(k);if(e)e.innerHTML=ic(m[k],'sm').replace('ic sm','ic'+(k.startsWith('n-')?'':' sm'))}
  $('pvNext').innerHTML=ic('left');$('pvPrev').innerHTML=ic('right');
 }
@@ -395,7 +426,7 @@ const PAPERS=[
  ['om_folio_210x330mm','Folio',210,330],['na_index-4x6_4x6in','צילום 10×15',101.6,152.4],
  ['iso_dl_110x220mm','מעטפה DL',110,220],['iso_c5_162x229mm','מעטפה C5',162,229],['custom','מידה מותאמת אישית',0,0]];
 const MTYPES={'stationery':'רגיל','stationery-lightweight':'דק','stationery-heavyweight':'עבה','cardstock':'בריסטול / כרטיס','labels':'מדבקות','envelope':'מעטפה','transparency':'שקף','photographic':'נייר צילום','photographic-glossy':'צילום מבריק','stationery-recycled':'ממוחזר','stationery-letterhead':'נייר מכתבים','auto':'אוטומטי','other':'אחר'};
-const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,repeat:false,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',frontBack:false,fbSwap:false,reverse:false,manualReverse:true};
+const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,repeat:false,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',frontBack:false,fbSwap:false,fbBackRev:false,reverse:false,manualReverse:true};
 const S={doc:null,sel:[],thumbs:{},printers:LS.get('printers',[]),cur:LS.get('cur',null),info:null,caps:null,status:'unknown',
  set:Object.assign({},DEF,LS.get('defaults',{})),sheet:0,sheets:0,paper:0,pvSeq:0,job:null,manual:null,ovClosable:true,adv:false,searching:false};
 S.set.copies=1;
@@ -530,13 +561,69 @@ function toggleFrontBack(){
  S.sheet=0;renderFile();renderSettings();changed();
  if(S.set.frontBack)toast(S.set.duplex==='manual'?'קודם יודפס הקובץ הראשון, ואז תקבל הוראות לקובץ השני':'שני הקבצים יודפסו משני צדי הדף');
 }
+/* ---------- קונטרס מקופל: זיהוי ודפדוף ---------- */
+function looksBooklet(){
+ if(!S.doc||!S.sel.length||S.set.nup>1)return false;
+ return S.sel.every(i=>{const p=S.doc.pages[i];if(!p)return false;const r=p.w/p.h;return r>1.3&&r<1.5});
+}
+const BK={open:false,tag:0,leaves:[],imgs:{},pages:[],v:0,total:0};
+function bookOpen(){
+ BK.open=true;BK.tag++;BK.imgs={};BK.pages=[];BK.v=0;BK.leaves=[];BK.total=0;
+ $('book').classList.add('on');$('bkStage').innerHTML='<div class="bkLoad"><span class="spin"></span><div style="margin-top:10px">מכין את הקונטרס…</div></div>';
+ $('bkLbl').textContent='';bookOpts();
+ Native.booklet(payload(),Math.min(1600,Math.round(innerWidth*(devicePixelRatio||2)*1.1)),BK.tag);
+}
+function bookClose(){BK.open=false;$('book').classList.remove('on')}
+function bookOpts(){
+ const two=S.set.frontBack&&fileCount()>1;
+ $('bkOpts').innerHTML=`<button class="chip ${S.set.bkLtr?'':'on'}" onclick="bkSet('bkLtr',false)">ספר עברי (נפתח מימין)</button><button class="chip ${S.set.bkLtr?'on':''}" onclick="bkSet('bkLtr',true)">נפתח משמאל</button>`+
+  (two?`<button class="chip ${S.set.fbBackRev?'on':''}" onclick="bkSet('fbBackRev',!S.set.fbBackRev,true)">הקובץ האחורי בסדר הפוך</button><button class="chip" onclick="bkSet('fbSwap',!S.set.fbSwap,true)">החלף צדדים</button>`:'')+
+  `<div class="tiny" style="width:100%;text-align:center;color:#B9B3A4;margin-top:4px">${two?'אם העמודים יוצאים לא לפי הסדר – נסה "הקובץ האחורי בסדר הפוך". זה משפיע גם על ההדפסה.':'הדפים מסודרים לפי סדר הקובץ: דף 1 פנים, דף 2 הגב שלו, וכן הלאה.'}</div>`;
+}
+function bkSet(k,v,reload){S.set[k]=v;LS.set('last',S.set);if(reload){changed();renderFile();bookOpen()}else{bookBuild();bookOpts()}}
+function bookHalf(src,half){return new Promise(res=>{const im=new Image();im.onload=()=>{const w=Math.floor(im.width/2),c=document.createElement('canvas');c.width=w;c.height=im.height;c.getContext('2d').drawImage(im,half?w:0,0,w,im.height,0,0,w,im.height);res(c.toDataURL('image/jpeg',.85))};im.onerror=()=>res(null);im.src=src})}
+async function bookBuild(){
+ const L=BK.leaves.length;if(!L)return;
+ const m=4*L,P=new Array(m+1).fill(null),ltr=!!S.set.bkLtr;
+ for(let k=0;k<L;k++){
+  const [F,B]=BK.leaves[k];
+  const fl=F>=0&&BK.imgs[F]?await bookHalf(BK.imgs[F],0):null, fr=F>=0&&BK.imgs[F]?await bookHalf(BK.imgs[F],1):null;
+  const bl=B>=0&&BK.imgs[B]?await bookHalf(BK.imgs[B],0):null, br=B>=0&&BK.imgs[B]?await bookHalf(BK.imgs[B],1):null;
+  if(!ltr){P[2*k+1]=fl;P[m-2*k]=fr;P[m-2*k-1]=bl;P[2*k+2]=br}
+  else{P[m-2*k]=fl;P[2*k+1]=fr;P[2*k+2]=bl;P[m-2*k-1]=br}
+ }
+ BK.pages=P;BK.total=m;BK.v=Math.min(BK.v,Math.floor(m/2));
+ $('bkInfo').textContent=`${m} עמודי A5 · ${L} דפי נייר`;
+ bookPaint();
+}
+/* מצב תצוגה v: 0 = כריכה לבד, 1..m/2-1 = זוג עמודים פתוח, m/2 = כריכה אחורית לבד */
+function bookPaint(dir){
+ const m=BK.total,v=BK.v,ltr=!!S.set.bkLtr;
+ const pg=n=>{const src=BK.pages[n];return `<div class="pg ${src?'':'blank'}" style="${bkSize()}">${src?`<img src="${src}">`:''}<span class="num">${n}</span></div>`};
+ let html,lbl;
+ if(v===0){html=pg(1);lbl='כריכה';}
+ else if(v>=m/2){html=pg(m);lbl='כריכה אחורית';}
+ else{const a=2*v,b=2*v+1;html=ltr?pg(a)+pg(b):pg(b)+pg(a);lbl=`עמודים ${a} ו-${b}`}
+ const st=$('bkStage');
+ st.innerHTML=`<div class="spread ${dir?(dir>0?(ltr?'turnL':'turnR'):(ltr?'turnR':'turnL')):''}">${html}</div>`;
+ if(dir)requestAnimationFrame(()=>requestAnimationFrame(()=>{const sp=st.firstChild;if(sp)sp.className='spread'}));
+ $('bkLbl').textContent=lbl;
+ $('bkPrev').disabled=v<=0;$('bkNext').disabled=v>=m/2;
+ $('bkPrev').style.opacity=v<=0?.3:1;$('bkNext').style.opacity=v>=m/2?.3:1;
+}
+function bkSize(){const st=$('bkStage'),W=st.clientWidth-20,H=st.clientHeight-20,r=148/210;let h=Math.min(H,(W/2)/r);return `width:${Math.round(h*r)}px;height:${Math.round(h)}px`}
+function bookGo(d){const m=BK.total;if(!m)return;const nv=Math.max(0,Math.min(m/2,BK.v+d));if(nv===BK.v)return;BK.v=nv;bookPaint(d)}
+(function(){let x0=null;document.addEventListener('touchstart',e=>{if(BK.open&&e.touches.length===1)x0=e.touches[0].clientX},{passive:true});
+ document.addEventListener('touchend',e=>{if(!BK.open||x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<40)return;
+  // ספר עברי: מדפדפים קדימה בהחלקה ימינה
+  const fwd=S.set.bkLtr?dx<0:dx>0;bookGo(fwd?1:-1)},{passive:true})})();
 function payload(extra){
  const s=S.set;
  return JSON.stringify(Object.assign({
   pages:S.sel.slice(),paperW:s.paperW,paperH:s.paperH,paperName:s.paper==='custom'?'':s.paper,mediaType:s.mediaType||'',
   orientation:s.orientation,nup:s.nup,repeat:!!s.repeat&&s.nup>1,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
   copies:s.copies,collate:s.collate,color:!!s.color&&(!S.caps||S.caps.color),darkness:s.darkness,quality:s.quality,
-  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
+  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,fbBackRev:!!s.fbBackRev,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }
 let pvTimer=0;
 function changed(){LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}
@@ -868,8 +955,16 @@ const App={
      <button class="btn sec block" style="margin-top:10px" onclick="closeOv();Native.acceptShare(false)">להתחיל מחדש רק איתו</button>`;
     $('ov').classList.add('on');updateBack();break;
    case 'thumb':S.thumbs[d.i]=d.src;{const e=$('th'+d.i);if(e){const n=e.querySelector('.n').outerHTML;e.innerHTML=`<img src="${d.src}">`+n}}break;
+   case 'booklet':if(d.tag!==BK.tag)return;BK.leaves=d.leaves;BK.need=d.sheets;break;
+   case 'sheetImg':
+    if(d.tag!==BK.tag)return;BK.imgs[d.i]=d.src;
+    $('bkStage').innerHTML=`<div class="bkLoad"><span class="spin"></span><div style="margin-top:10px">מכין את הקונטרס… ${Object.keys(BK.imgs).length}/${BK.need||'?'}</div></div>`;
+    if(Object.keys(BK.imgs).length>=BK.need)bookBuild();
+    break;
+   case 'bookletError':$('bkStage').innerHTML='<div class="bkLoad">הדפדוף נכשל</div>';break;
    case 'preview':
     if(d.seq!==S.pvSeq)return;
+    $('bkOffer').style.display=looksBooklet()?'':'none';
     S.sheets=d.sheets;S.paper=d.paper;S.sheet=d.sheet;
     S.fitW=d.fitW||0;S.fitH=d.fitH||0;S.effPct=d.effPct||0;
     if(S.set.scale==='custom')syncSize(document.activeElement===$('cwm')?'w':document.activeElement===$('chm')?'h':document.activeElement===$('pctN')?'p':'');
@@ -911,6 +1006,7 @@ const App={
   }
  },
  back(){
+  if(BK.open){bookClose();return true}
   if($('ov').classList.contains('on')){if(S.ovClosable)closeOv();return true}
   if(S.tab&&S.tab!=='print'){tab('print');return true}
   if(S.doc){clearAll();return true}
@@ -926,6 +1022,7 @@ window.App=App;
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
  $('ver').textContent=Native.version();$('hver').textContent='גרסה '+Native.version().split(' ')[0];
  $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');
+ $('bkX').innerHTML=ic('x');$('bkPrev').innerHTML=ic('right');$('bkNext').innerHTML=ic('left');
  setScanBtn();renderFile();renderPrinterCard();renderSettings();
  if(S.cur)Native.info(S.cur.uri);
  else if(S.printers.length)selectPrinter(S.printers[0],true);

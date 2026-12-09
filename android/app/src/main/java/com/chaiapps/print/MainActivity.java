@@ -361,6 +361,7 @@ public class MainActivity extends Activity {
                     o.put("sheets", lay.sheets.size());
                     o.put("paper", lay.paperCount());
                     o.put("front", lay.frontCount);
+                    o.put("land", lay.isLandscape(Math.max(0, Math.min(sheet, lay.sheets.size() - 1))));
                     int idx = Math.max(0, Math.min(sheet, lay.sheets.size() - 1));
                     o.put("sheet", idx);
                     if (!lay.sheets.isEmpty()) {
@@ -377,6 +378,38 @@ public class MainActivity extends Activity {
                     emit("preview", o.toString());
                 } catch (Throwable e) {
                     emitErr("previewError", String.valueOf(e.getMessage()));
+                }
+            });
+        }
+
+        /** דפדוף בקונטרס: זוגות פנים/גב + תמונה ישרה של כל דף */
+        @JavascriptInterface
+        public void booklet(String settings, int width, int tag) {
+            final Doc d = doc;
+            if (d == null) return;
+            docExec.submit(() -> {
+                try {
+                    Settings s = Settings.parse(settings, d.pages.size());
+                    Layout lay = new Layout(d, s);
+                    JSONObject o = new JSONObject();
+                    o.put("tag", tag);
+                    org.json.JSONArray lv = new org.json.JSONArray();
+                    for (int[] p : lay.leaves()) lv.put(new org.json.JSONArray().put(p[0]).put(p[1]));
+                    o.put("leaves", lv);
+                    o.put("sheets", lay.sheets.size());
+                    emit("booklet", o.toString());
+                    for (int i = 0; i < lay.sheets.size(); i++) {
+                        Bitmap b = lay.preview(i, width);
+                        JSONObject im = new JSONObject();
+                        im.put("tag", tag);
+                        im.put("i", i);
+                        im.put("land", lay.isLandscape(i));
+                        im.put("src", b64(b, 82));
+                        b.recycle();
+                        emit("sheetImg", im.toString());
+                    }
+                } catch (Throwable e) {
+                    emitErr("bookletError", String.valueOf(e.getMessage()));
                 }
             });
         }

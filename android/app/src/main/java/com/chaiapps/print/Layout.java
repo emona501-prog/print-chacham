@@ -98,6 +98,7 @@ final class Layout {
             for (int p : pg) (doc.pages.get(p).srcIndex == first ? a : b).add(p);
             if (!b.isEmpty()) {
                 if (s.fbSwap) { List<Integer> t = a; a = b; b = t; }
+                if (s.fbBackRev) java.util.Collections.reverse(b);
                 buildFor(toArr(a));
                 frontCount = sheets.size();
                 buildFor(toArr(b));
@@ -205,7 +206,7 @@ final class Layout {
     /** המרה מהדף הלוגי (נקודות) לפיקסלים על הנייר. */
     Matrix sheetMatrix(Sheet sh, float dpi, int bandTop, int backMode) {
         Matrix m = new Matrix();
-        if (sh.landscape) { m.postRotate(90); m.postTranslate(wp, 0); }
+        if (sh.landscape && !logical) { m.postRotate(90); m.postTranslate(wp, 0); }
         if (backMode == 1) { m.postRotate(180, wp / 2f, hp / 2f); }
         else if (backMode == 2) { m.postScale(1, -1, wp / 2f, hp / 2f); }
         m.postScale(dpi / 72f, dpi / 72f);
@@ -287,11 +288,31 @@ final class Layout {
     }
 
     /** תצוגה מקדימה של דף שלם ברוחב נתון. */
+    /** לתצוגה בלבד: דף לרוחב מוצג ישר (לא מסובב כמו שהוא נכנס למדפסת) */
+    boolean logical = false;
+
+    boolean isLandscape(int idx) { return idx >= 0 && idx < sheets.size() && sheets.get(idx).landscape; }
+
+    /** זוגות פנים/גב של כל דף נייר (בלי עותקים) – לדפדוף בקונטרס. ‎-1 = צד ריק */
+    List<int[]> leaves() {
+        List<int[]> out = new ArrayList<>();
+        if (frontBack()) {
+            int n = Math.max(frontCount, backCount);
+            for (int i = 0; i < n; i++) out.add(new int[]{i < frontCount ? i : -1, i < backCount ? frontCount + i : -1});
+        } else {
+            for (int i = 0; i < sheets.size(); i += 2) out.add(new int[]{i, i + 1 < sheets.size() ? i + 1 : -1});
+        }
+        return out;
+    }
+
     Bitmap preview(int idx, int widthPx) {
-        float dpi = widthPx * 72f / wp;
-        int h = Math.max(1, Math.round(hp * dpi / 72f));
+        boolean land = isLandscape(idx);
+        float lw = land ? hp : wp, lh = land ? wp : hp;
+        float dpi = widthPx * 72f / lw;
+        int h = Math.max(1, Math.round(lh * dpi / 72f));
         Bitmap b = Bitmap.createBitmap(widthPx, h, Bitmap.Config.ARGB_8888);
-        drawSheet(idx, b, 0, dpi, false, 0);
+        logical = true;
+        try { drawSheet(idx, b, 0, dpi, false, 0); } finally { logical = false; }
         int[] lut = s.lut();
         int[] px = new int[widthPx * h];
         b.getPixels(px, 0, widthPx, 0, 0, widthPx, h);

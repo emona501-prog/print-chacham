@@ -13,7 +13,8 @@ final class Settings {
     int nup = 1;
     boolean repeat = false;
     boolean frontBack = false;          // קובץ א' מקדימה, קובץ ב' מאחור
-    boolean fbSwap = false;             // החלפה: השני מקדימה             // הכפלה: אותו עמוד ממלא את כל הדף
+    boolean fbSwap = false;             // החלפה: השני מקדימה
+    boolean fbBackRev = false;          // עמודי הקובץ האחורי בסדר הפוך             // הכפלה: אותו עמוד ממלא את כל הדף
     boolean rtl = true;
     boolean border = false;
     String scale = "fit";               // fit / fill / actual / custom
@@ -56,6 +57,7 @@ final class Settings {
             s.repeat = o.optBoolean("repeat", false) && s.nup > 1;
             s.frontBack = o.optBoolean("frontBack", false);
             s.fbSwap = o.optBoolean("fbSwap", false);
+            s.fbBackRev = o.optBoolean("fbBackRev", false);
             s.rtl = o.optBoolean("rtl", true);
             s.border = o.optBoolean("border", false);
             s.scale = o.optString("scale", "fit");
