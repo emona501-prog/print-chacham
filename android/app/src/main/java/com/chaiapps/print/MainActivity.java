@@ -220,6 +220,15 @@ public class MainActivity extends Activity {
                 pages.put(po);
             }
             o.put("pages", pages);
+            org.json.JSONArray files = new org.json.JSONArray();
+            for (String[] fi : d.files) {
+                JSONObject fo = new JSONObject();
+                fo.put("name", fi[0]);
+                fo.put("mime", fi[1]);
+                fo.put("size", Long.parseLong(fi[2]));
+                files.put(fo);
+            }
+            o.put("files", files);
             o.put("append", append);
             emit("doc", o.toString());
         } catch (Exception ignored) {}
@@ -310,6 +319,19 @@ public class MainActivity extends Activity {
             next.remove(i);
             if (next.isEmpty()) { clearDoc(); return; }
             loadSources(next, false);
+        }
+
+        /** סידור מחדש של הקבצים: order = רשימת המספרים הקיימים בסדר החדש */
+        @JavascriptInterface
+        public void reorderSources(String order) {
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(order);
+                List<Object> cur = new ArrayList<>(sources);
+                if (a.length() != cur.size()) return;
+                List<Object> next = new ArrayList<>();
+                for (int k = 0; k < a.length(); k++) next.add(cur.get(a.getInt(k)));
+                loadSources(next, false);
+            } catch (Exception ignored) {}
         }
 
         @JavascriptInterface

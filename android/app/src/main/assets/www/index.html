@@ -168,6 +168,11 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 #book .bkOpts .chip{background:rgba(255,255,255,.12);color:#fff}
 #book .bkOpts .chip.on{background:#F2A93B;color:#2a1a00}
 #book .bkLoad{text-align:center}
+.ic.xs{width:13px;height:13px;vertical-align:-2px}
+.grip{width:34px;height:44px;display:grid;place-items:center;color:#9AA3B2;flex:none;touch-action:none;cursor:grab}
+.fi.dragging{position:relative;z-index:5;background:#fff;box-shadow:0 12px 26px -10px rgba(20,33,61,.45);border-radius:14px;transition:none}
+.fi.moving{transition:transform .15s}
+.fi .grow,.fi .pic{cursor:pointer}
 .hbtn .badge{position:absolute;top:7px;left:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid #fff}
 .files .fi{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
 .files .fi:first-child{border-top:0}
@@ -383,6 +388,7 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 "use strict";
 /* ---------- אייקונים ---------- */
 const P={
+ grip:'<circle cx="9" cy="6" r="1.3" fill="currentColor"/><circle cx="15" cy="6" r="1.3" fill="currentColor"/><circle cx="9" cy="12" r="1.3" fill="currentColor"/><circle cx="15" cy="12" r="1.3" fill="currentColor"/><circle cx="9" cy="18" r="1.3" fill="currentColor"/><circle cx="15" cy="18" r="1.3" fill="currentColor"/>',
  book:'<path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5z"/><path d="M12 6v14.5"/>',
  printer:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17" cy="12" r=".6" fill="currentColor"/>',
  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
@@ -617,6 +623,65 @@ function bookGo(d){const m=BK.total;if(!m)return;const nv=Math.max(0,Math.min(m/
  document.addEventListener('touchend',e=>{if(!BK.open||x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)<40)return;
   // ספר עברי: מדפדפים קדימה בהחלקה ימינה
   const fwd=S.set.bkLtr?dx<0:dx>0;bookGo(fwd?1:-1)},{passive:true})})();
+/* ---------- גרירת קבצים לשינוי הסדר ---------- */
+function initFileDrag(){
+ document.addEventListener('pointerdown',e=>{
+  const g=e.target.closest('.grip');if(!g)return;
+  const row=g.closest('.fi'),list=$('fileList');if(!row||!list)return;
+  e.preventDefault();
+  const rows=[...list.querySelectorAll('.fi')],start=rows.map(r=>+r.dataset.src);
+  const y0=e.clientY;row.classList.add('dragging');
+  const h=row.getBoundingClientRect().height;
+  const move=ev=>{
+   const dy=ev.clientY-y0;row.style.transform=`translateY(${dy}px)`;
+   const from=rows.indexOf(row);let to=Math.max(0,Math.min(rows.length-1,from+Math.round(dy/h)));
+   rows.forEach((r,i)=>{if(r===row)return;r.classList.add('moving');let sh=0;
+    if(from<to&&i>from&&i<=to)sh=-h;if(from>to&&i<from&&i>=to)sh=h;r.style.transform=sh?`translateY(${sh}px)`:''});
+   row._to=to;
+  };
+  const up=()=>{
+   document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',up);
+   const from=rows.indexOf(row),to=row._to==null?from:row._to;
+   rows.forEach(r=>{r.style.transform='';r.classList.remove('moving','dragging')});
+   if(to===from)return;
+   const order=start.slice();const [m]=order.splice(from,1);order.splice(to,0,m);
+   reorderFiles(order);
+  };
+  document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);
+ });
+}
+function reorderFiles(order){
+ // שומרים אילו עמודים נבחרו בכל קובץ, כדי להחזיר את הבחירה אחרי הסידור מחדש
+ const local={},cnt={},sel=new Set(S.sel);
+ S.doc.pages.forEach((p,i)=>{const k=cnt[p.src]=(cnt[p.src]||0);cnt[p.src]++;if(sel.has(i))(local[p.src]=local[p.src]||new Set()).add(k)});
+ S.pendingReorder={order,local};
+ Native.reorderSources(JSON.stringify(order));
+}
+function moveFile(i,d){const n=fileCount(),order=[...Array(n).keys()],j=i+d;if(j<0||j>=n)return;[order[i],order[j]]=[order[j],order[i]];closeOv();reorderFiles(order)}
+function fmtSize(b){if(!(b>0))return '';return b<1024*1024?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1)+' MB'}
+function paperName(wmm,hmm){const a=Math.min(wmm,hmm),b=Math.max(wmm,hmm);const L=[['A3',297,420],['A4',210,297],['A5',148,210],['A6',105,148],['Letter',215.9,279.4],['Legal',215.9,355.6]];for(const [n,x,y] of L)if(Math.abs(a-x)<4&&Math.abs(b-y)<4)return n;return ''}
+function fileInfo(i){
+ const f=(S.doc.files||[])[i]||{},pg=S.doc.pages.map((p,k)=>({p,k})).filter(x=>x.p.src===i);if(!pg.length)return;
+ const p=pg[0].p,wmm=Math.round(p.w*25.4/72),hmm=Math.round(p.h*25.4/72),pn=paperName(wmm,hmm);
+ const kind=/pdf/.test(f.mime||'')||/\.pdf$/i.test(p.label)?'PDF':/^image\//.test(f.mime||'')?'תמונה':/^text\//.test(f.mime||'')?'טקסט':(f.mime||'קובץ');
+ const selN=pg.filter(x=>S.sel.includes(x.k)).length,n=fileCount();
+ const booklet=p.w>p.h&&pn==='A4';
+ const row=(k,v)=>v?`<dt>${k}</dt><dd>${v}</dd>`:'';
+ S.ovClosable=true;
+ $('ovBody').innerHTML=`<div class="bigic">${ic(kind==='תמונה'?'image':'file','lg')}</div>
+  <h2 class="center" style="word-break:break-word;font-size:17px">${esc(f.name||p.label)}</h2>
+  <dl class="kv" style="margin:14px 0 6px">
+   ${row('סוג',esc(kind))}
+   ${row('מיקום',n>1?`קובץ ${i+1} מתוך ${n}`+(S.set.frontBack&&n>1?((i===firstSrc())!==!!S.set.fbSwap?' · צד א׳ (מקדימה)':' · צד ב׳ (מאחור)'):''):'')}
+   ${row('עמודים',`${pg.length}`+(selN!==pg.length?` (נבחרו ${selN})`:''))}
+   ${row('גודל עמוד',`${wmm}×${hmm} מ"מ`+(pn?` · ${pn}`:'')+(p.w>p.h?' · לרוחב':' · לאורך'))}
+   ${booklet?row('זיהוי','A4 לרוחב – כנראה קונטרס (2 עמודי A5 בכל צד)'):''}
+   ${row('גודל הקובץ',fmtSize(f.size))}
+  </dl>
+  ${n>1?`<div class="two"><button class="btn sec" ${i===0?'disabled':''} onclick="moveFile(${i},-1)">${ic('up','sm')}הקדם</button><button class="btn sec" ${i===n-1?'disabled':''} onclick="moveFile(${i},1)">${ic('down','sm')}אחר כך</button></div>`:''}
+  <div class="two"><button class="btn ghost" onclick="closeOv()">סגור</button>${n>1?`<button class="btn red" onclick="closeOv();Native.removeSource(${i})">${ic('x','sm')}הסר</button>`:''}</div>`;
+ $('ov').classList.add('on');updateBack();
+}
 function payload(extra){
  const s=S.set;
  return JSON.stringify(Object.assign({
@@ -649,7 +714,8 @@ function renderFile(){
  S.doc.pages.forEach(p=>{const g=groups[p.src]||(groups[p.src]={label:p.label,count:0});g.count++});
  const list=groups.filter(Boolean);
  f.innerHTML=`<h3>${ic('file','sm')}${list.length>1?list.length+' קבצים להדפסה':'קובץ להדפסה'}<span class="tiny" style="margin-inline-start:auto;font-weight:500">${n} ${n===1?'עמוד':'עמודים'} בסך הכול</span></h3>
-  <div class="files">${groups.map((g,i)=>g?`<div class="fi"><div class="pic">${ic(/\.(jpe?g|png|webp|heic|gif)$/i.test(g.label)?'image':'file','sm')}</div><div class="grow">${list.length>1&&S.set.frontBack?`<span class="sideTag">${(i===firstSrc())!==!!S.set.fbSwap?'צד א׳ – מקדימה':'צד ב׳ – מאחור'}</span>`:''}<b class="ell" style="display:block;font-size:15px">${esc(g.label)}</b><span class="tiny">${g.count} ${g.count===1?'עמוד':'עמודים'}</span></div>${list.length>1?`<button class="xbtn" onclick="Native.removeSource(${i})" aria-label="הסר">${ic('x','sm')}</button>`:''}</div>`:'').join('')}</div>
+  <div class="files" id="fileList">${groups.map((g,i)=>g?`<div class="fi" data-src="${i}">${list.length>1?`<span class="grip" aria-label="גרירה לשינוי הסדר">${ic('grip','sm')}</span>`:''}<div class="pic" onclick="fileInfo(${i})">${ic(/\.(jpe?g|png|webp|heic|gif)$/i.test(g.label)?'image':'file','sm')}</div><div class="grow" onclick="fileInfo(${i})">${list.length>1&&S.set.frontBack?`<span class="sideTag">${(i===firstSrc())!==!!S.set.fbSwap?'צד א׳ – מקדימה':'צד ב׳ – מאחור'}</span>`:''}<b class="ell" style="display:block;font-size:15px">${esc(g.label)}</b><span class="tiny">${g.count} ${g.count===1?'עמוד':'עמודים'} · ${ic('info','xs')} פרטים</span></div>${list.length>1?`<button class="xbtn" onclick="Native.removeSource(${i})" aria-label="הסר">${ic('x','sm')}</button>`:''}</div>`:'').join('')}</div>
+  ${list.length>1?`<div class="tiny" style="margin-top:4px">לשינוי הסדר: גוררים את הקובץ בידית שבצד</div>`:''}
   ${list.length>1?`<div class="fb ${S.set.frontBack?'on':''}"><div class="tog" style="padding:0"><span><b>דו-צדדי: קובץ מקדימה, קובץ מאחור</b><br><span class="tiny">${S.set.frontBack?'הקובץ הראשון יודפס על צד א׳, והשני על הגב של אותם דפים':'למשל עלון: הקובץ הראשון בצד אחד, השני בגב'}</span></span><button class="sw ${S.set.frontBack?'on':''}" onclick="toggleFrontBack()"></button></div>${S.set.frontBack?`<button class="chip" style="margin-top:8px" onclick="S.set.fbSwap=!S.set.fbSwap;S.sheet=0;renderFile();changed()">${ic('flip','sm')} החלף צדדים</button>`:''}</div>`:''}
   <div class="three"><button class="btn sec" onclick="pick(true)">${ic('plus','sm')}הוסף קובץ</button><button class="btn sec" onclick="textOpen(true)">${ic('text','sm')}הוסף טקסט</button><button class="btn red" onclick="clearAll()">${ic('x','sm')}נקה הכל</button></div>`;
  $('docArea').style.display='';$('dock').style.display='';
@@ -938,7 +1004,14 @@ const App={
     const oldN=d.append&&S.doc?S.doc.pages.length:0, oldSel=S.sel, oldTh=S.thumbs;
     S.doc=d;S.thumbs={};S.sheet=0;
     if(oldN){S.sel=oldSel.filter(i=>i<oldN).concat(d.pages.map((_,i)=>i).filter(i=>i>=oldN));for(let i=0;i<oldN;i++)if(oldTh[i])S.thumbs[i]=oldTh[i];if(d.pages.length>oldN)toast('נוספו '+(d.pages.length-oldN)+' עמודים')}
+    else if(S.pendingReorder&&S.pendingReorder.order.length===(d.files||[]).length){
+     // אחרי סידור מחדש: אותה בחירת עמודים בכל קובץ
+     const {order,local}=S.pendingReorder,cnt={};S.sel=[];
+     d.pages.forEach((p,i)=>{const k=cnt[p.src]=(cnt[p.src]||0);cnt[p.src]++;const old=order[p.src];if(local[old]&&local[old].has(k))S.sel.push(i)});
+     toast('סדר הקבצים עודכן');
+    }
     else S.sel=d.pages.map((_,i)=>i);
+    S.pendingReorder=null;
     closeOv();}
     renderFile();renderThumbs();renderSettings();tab('print');
     Native.thumbs(Math.round(((window.innerWidth-60)/4)*(window.devicePixelRatio||2)));
@@ -1022,6 +1095,7 @@ window.App=App;
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
  $('ver').textContent=Native.version();$('hver').textContent='גרסה '+Native.version().split(' ')[0];
  $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');
+ initFileDrag();
  $('bkX').innerHTML=ic('x');$('bkPrev').innerHTML=ic('right');$('bkNext').innerHTML=ic('left');
  setScanBtn();renderFile();renderPrinterCard();renderSettings();
  if(S.cur)Native.info(S.cur.uri);

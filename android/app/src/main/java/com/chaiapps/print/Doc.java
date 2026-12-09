@@ -65,6 +65,8 @@ final class Doc {
     }
 
     final List<Page> pages = new ArrayList<>();
+    /** פרטי כל קובץ: שם מלא, סוג, גודל בבתים */
+    final List<String[]> files = new ArrayList<>();
     final List<Object> sources = new ArrayList<>();
     String name = "מסמך";
     int jobsUsing = 0;
@@ -110,6 +112,7 @@ final class Doc {
                 String[] t = (String[]) o;
                 nm = t[1];
                 d.addText(t[0], nm);
+                d.files.add(new String[]{nm, "text/plain", String.valueOf(t[0].getBytes(java.nio.charset.StandardCharsets.UTF_8).length)});
             } else {
                 Uri u = (Uri) o;
                 nm = displayName(cr, u);
@@ -121,6 +124,7 @@ final class Doc {
                     throw new IOException("אין הרשאה לפתוח שוב את " + nm + " – בחר אותו מחדש");
                 }
                 d.addFile(f, cr.getType(u), nm);
+                d.files.add(new String[]{nm, cr.getType(u) == null ? "" : cr.getType(u), String.valueOf(f.length())});
             }
             for (int i = before; i < d.pages.size(); i++) d.pages.get(i).srcIndex = k;
             names.add(stripExt(nm));
