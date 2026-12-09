@@ -25,6 +25,7 @@ final class Settings {
     boolean color = false;
     int darkness = 0;                   // -2 (חיסכון) .. +2 (כהה)
     int quality = 4;                    // 3 טיוטה, 4 רגיל, 5 גבוה
+    boolean flipBack = false;           // דו-צדדי ידני: הצד השני מסובב ב-180°
     String duplex = "none";             // none / long / short / manual
     int manualSide = 1;
     boolean manualReverse = true;
@@ -58,6 +59,7 @@ final class Settings {
             s.frontBack = o.optBoolean("frontBack", false);
             s.fbSwap = o.optBoolean("fbSwap", false);
             s.fbBackRev = o.optBoolean("fbBackRev", false);
+            s.flipBack = o.optBoolean("flipBack", false);
             s.rtl = o.optBoolean("rtl", true);
             s.border = o.optBoolean("border", false);
             s.scale = o.optString("scale", "fit");

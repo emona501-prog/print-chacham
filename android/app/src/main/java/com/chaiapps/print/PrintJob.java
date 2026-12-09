@@ -138,6 +138,7 @@ final class PrintJob {
             for (int i = 0; i < seq.size(); i++) {
                 int idx = seq.get(i);
                 int back = (duplex && i % 2 == 1) ? (dmode == 1 ? caps.backMode : (caps.backMode == 1 ? 0 : caps.backMode == 2 ? 1 : 0)) : 0;
+                if (s.duplex.equals("manual") && s.manualSide == 2 && s.flipBack) back = 1;
                 r.startPage(w, h, (int) dpi, color, lay.wp, lay.hp, sizeName, dmode, s.quality, seq.size());
                 for (int top = 0; top < h; top += bandH) {
                     int rows = Math.min(bandH, h - top);
@@ -190,7 +191,7 @@ final class PrintJob {
                 PdfDocument.Page page = pdf.startPage(new PdfDocument.PageInfo.Builder(pw, ph, i + 1).create());
                 int idx = seq.get(i);
                 if (idx >= 0) {
-                    lay.drawSheet(idx, bm, 0, dpi, true, 0);
+                    lay.drawSheet(idx, bm, 0, dpi, true, (s.duplex.equals("manual") && s.manualSide == 2 && s.flipBack) ? 1 : 0);
                     if (adjust) {
                         for (int y = 0; y < h; y++) {
                             bm.getPixels(px, 0, w, 0, y, w, 1);

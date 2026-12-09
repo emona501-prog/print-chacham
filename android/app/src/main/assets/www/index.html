@@ -432,7 +432,7 @@ const PAPERS=[
  ['om_folio_210x330mm','Folio',210,330],['na_index-4x6_4x6in','צילום 10×15',101.6,152.4],
  ['iso_dl_110x220mm','מעטפה DL',110,220],['iso_c5_162x229mm','מעטפה C5',162,229],['custom','מידה מותאמת אישית',0,0]];
 const MTYPES={'stationery':'רגיל','stationery-lightweight':'דק','stationery-heavyweight':'עבה','cardstock':'בריסטול / כרטיס','labels':'מדבקות','envelope':'מעטפה','transparency':'שקף','photographic':'נייר צילום','photographic-glossy':'צילום מבריק','stationery-recycled':'ממוחזר','stationery-letterhead':'נייר מכתבים','auto':'אוטומטי','other':'אחר'};
-const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,repeat:false,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',frontBack:false,fbSwap:false,fbBackRev:false,reverse:false,manualReverse:true};
+const DEF={paper:'iso_a4_210x297mm',paperW:210,paperH:297,mediaType:'',orientation:'auto',nup:1,repeat:false,rtl:true,border:false,scale:'fit',scalePct:100,margin:4,copies:1,collate:true,color:false,darkness:0,quality:4,duplex:'none',frontBack:false,fbSwap:false,fbBackRev:false,flipBack:false,reverse:false,manualReverse:true};
 const S={doc:null,sel:[],thumbs:{},printers:LS.get('printers',[]),cur:LS.get('cur',null),info:null,caps:null,status:'unknown',
  set:Object.assign({},DEF,LS.get('defaults',{})),sheet:0,sheets:0,paper:0,pvSeq:0,job:null,manual:null,ovClosable:true,adv:false,searching:false};
 S.set.copies=1;
@@ -682,13 +682,28 @@ function fileInfo(i){
   <div class="two"><button class="btn ghost" onclick="closeOv()">סגור</button>${n>1?`<button class="btn red" onclick="closeOv();Native.removeSource(${i})">${ic('x','sm')}הסר</button>`:''}</div>`;
  $('ov').classList.add('on');updateBack();
 }
+/* קבצים מ"סדר": "... צד A" ו"... צד B" – קונטרס מקופל. צד B שם כבר שמור בסדר הפוך */
+function sideOf(name){const m=String(name||'').match(/צד[\s_\-]*([ABab]|א|ב)(?=[\s_\-.)׳']|$)/);if(!m)return '';const c=m[1].toUpperCase();return c==='A'||c==='א'?'A':'B'}
+function sadarDetect(d){
+ const files=d.files||[];if(files.length!==2)return;
+ const sides=files.map(f=>sideOf(f.name));
+ if(!(sides.includes('A')&&sides.includes('B')))return;
+ const key=files.map(f=>f.name).sort().join('|');if(S.sadarKey===key)return;
+ if(sides[0]==='B'){reorderFiles([1,0]);return}
+ S.sadarKey=key;
+ S.set.frontBack=true;S.set.fbSwap=false;S.set.fbBackRev=true;
+ if(S.set.duplex==='none')S.set.duplex=S.caps&&S.caps.duplex?'long':'manual';
+ S.set.nup=1;S.set.repeat=false;
+ LS.set('last',S.set);renderFile();renderSettings();changed();
+ toast('זוהו קבצי קונטרס (צד A וצד B) – ההגדרות נקבעו אוטומטית. כדאי לבדוק ב"דפדוף בקונטרס"',5000);
+}
 function payload(extra){
  const s=S.set;
  return JSON.stringify(Object.assign({
   pages:S.sel.slice(),paperW:s.paperW,paperH:s.paperH,paperName:s.paper==='custom'?'':s.paper,mediaType:s.mediaType||'',
   orientation:s.orientation,nup:s.nup,repeat:!!s.repeat&&s.nup>1,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
   copies:s.copies,collate:s.collate,color:!!s.color&&(!S.caps||S.caps.color),darkness:s.darkness,quality:s.quality,
-  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,fbBackRev:!!s.fbBackRev,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
+  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }
 let pvTimer=0;
 function changed(){LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}
@@ -968,6 +983,7 @@ function manualStep(){
   <div class="muted center">עכשיו מדפיסים את הצד השני:</div>
   <ol class="steps"><li>חכה שכל הדפים יצאו.</li><li>קח את הערימה <b>כמו שהיא, בלי לסדר</b>.</li><li>הוצא מהמגש את הנייר הריק שנשאר בו.</li><li>החזר את הערימה למגש כך ש<b>הצד הריק</b> הוא זה שיודפס, והראש של הדף באותו כיוון כמו קודם.</li><li>לחץ על "הדפס צד ב׳".</li></ol>
   <div class="tiny">כל מדפסת מזינה קצת אחרת. בפעם הראשונה כדאי לנסות על 2–4 דפים: סמן בעט חץ קטן בראש הדף העליון בערימה, וכך תראה על איזה צד ובאיזה כיוון המדפסת מדפיסה. אם הצד השני יצא בסדר הפוך, שנה כאן:</div>
+  <div class="tog"><span>הצד השני יצא הפוך (ראש למטה)? סובב אותו<br><span class="tiny">מסובב את צד ב׳ ב-180°</span></span><button class="sw ${S.set.flipBack?'on':''}" onclick="S.set.flipBack=!S.set.flipBack;this.classList.toggle('on');LS.set('last',S.set)"></button></div>
   <div class="tog"><span>צד ב׳ בסדר הפוך</span><button class="sw ${S.set.manualReverse?'on':''}" id="sw-mrev" onclick="S.set.manualReverse=!S.set.manualReverse;this.classList.toggle('on');LS.set('last',S.set)"></button></div>
   <button class="btn block" style="margin-top:12px" onclick="printSide2()">${ic('printer','sm')}הדפס צד ב׳</button>
   <button class="btn ghost block" style="margin-top:10px" onclick="S.manual=null;closeOv()">סיום בלי צד ב׳</button>`;
@@ -1012,7 +1028,8 @@ const App={
     }
     else S.sel=d.pages.map((_,i)=>i);
     S.pendingReorder=null;
-    closeOv();}
+    closeOv();
+    sadarDetect(d);}
     renderFile();renderThumbs();renderSettings();tab('print');
     Native.thumbs(Math.round(((window.innerWidth-60)/4)*(window.devicePixelRatio||2)));
     break;
