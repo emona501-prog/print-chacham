@@ -682,7 +682,8 @@ function fileInfo(i){
   <div class="two"><button class="btn ghost" onclick="closeOv()">סגור</button>${n>1?`<button class="btn red" onclick="closeOv();Native.removeSource(${i})">${ic('x','sm')}הסר</button>`:''}</div>`;
  $('ov').classList.add('on');updateBack();
 }
-/* קבצים מ"סדר": "... צד A" ו"... צד B" – קונטרס מקופל. צד B שם כבר שמור בסדר הפוך */
+/* קבצי קונטרס: "... צד A" ו"... צד B" – קונטרס מקופל.
+   צד B בסדר רגיל (כמו שברסלב PRO שומר היום). אם בשם הקובץ כתוב "הפוך" – הוא שמור מהסוף להתחלה */
 function sideOf(name){const m=String(name||'').match(/צד[\s_\-]*([ABab]|א|ב)(?=[\s_\-.)׳']|$)/);if(!m)return '';const c=m[1].toUpperCase();return c==='A'||c==='א'?'A':'B'}
 function sadarDetect(d){
  const files=d.files||[];if(files.length!==2)return;
@@ -691,7 +692,9 @@ function sadarDetect(d){
  const key=files.map(f=>f.name).sort().join('|');if(S.sadarKey===key)return;
  if(sides[0]==='B'){reorderFiles([1,0]);return}
  S.sadarKey=key;
- S.set.frontBack=true;S.set.fbSwap=false;S.set.fbBackRev=true;
+ const bName=files[sides.indexOf('B')].name||'';
+ S.set.frontBack=true;S.set.fbSwap=false;S.set.fbBackRev=/הפוך|reversed/i.test(bName);
+ if(/מסובב|rotated/i.test(bName))S.set.flipBack=false;
  if(S.set.duplex==='none')S.set.duplex=S.caps&&S.caps.duplex?'long':'manual';
  S.set.nup=1;S.set.repeat=false;
  LS.set('last',S.set);renderFile();renderSettings();changed();
