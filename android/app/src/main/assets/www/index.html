@@ -244,6 +244,15 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
 .panel .thumbs{max-height:none}
 .panel #fileCard>h3{display:none}
 .toast{top:68px;bottom:auto}.snack{top:68px;bottom:auto}
+body.panel-mini #app{padding-bottom:212px}
+body.panel-mini #top{display:none}
+.panel.mini{height:212px}
+.rrow{display:flex;align-items:center;gap:6px;margin-top:6px}
+.rbtn{height:40px;min-width:40px;border-radius:12px;background:#F1F3F7;color:var(--ink);display:grid;place-items:center;padding:0 9px;font-weight:700;font-size:13.5px;flex:none}
+.rbtn.on{background:var(--navy);color:#fff}
+.rbtn.wide{display:flex;gap:5px;font-size:12.5px;padding:0 6px;align-items:center;flex:1;justify-content:center;white-space:nowrap;min-width:0}
+.rdeg{flex:1;min-width:0;height:40px;border:1.5px solid var(--line);border-radius:12px;text-align:center;font-weight:700;font-size:15px;direction:ltr;background:#fff}
+#cellHi{position:absolute;border:2.5px solid var(--amber);border-radius:6px;pointer-events:none;display:none;z-index:1}
 /* חלונית צפופה ומסודרת – כדי שהמסמך יישאר גדול */
 .panel:not(.tall) .phead{padding:12px 16px 4px}
 .panel:not(.tall) .phead b{font-size:15px}
@@ -286,7 +295,7 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
         <button class="nav" id="pvPrev" onclick="sheetGo(-1)"></button>
         <div class="stage" id="pvStage"><span class="spin dk"></span></div>
         <button class="nav" id="pvNext" onclick="sheetGo(1)"></button>
-        <div class="pvBadge" id="pvBadge"></div>
+        <div class="pvBadge" id="pvBadge"></div><div id="cellHi"></div>
       </div>
       <div class="center muted" id="pvInfo"></div>
     </div>
@@ -296,6 +305,7 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
     <button class="tool" onclick="panel('files')"><span id="t-files"></span><em id="tl-files">קבצים</em></button>
     <button class="tool" onclick="panel('pages')"><span id="t-pages"></span><em id="tl-pages">עמודים</em></button>
     <button class="tool" onclick="panel('set')"><span id="t-set"></span><em>הגדרות</em></button>
+    <button class="tool" onclick="panel('rot')"><span id="t-rot"></span><em>סיבוב</em></button>
     <button class="tool" id="bkOffer" style="display:none" onclick="bookOpen()"><span id="i-book"></span><em>קונטרס</em></button>
     <button class="tool" onclick="panel('share')"><span id="t-share"></span><em>שיתוף</em></button>
   </div>
@@ -304,6 +314,7 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
 </div>
 
 <div id="pback" onclick="closePanel()"></div>
+<div class="panel mini" id="p-rot"><div class="phead"><i class="grab"></i><b>סיבוב וגודל</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody" id="rotBody"></div></div>
 <div class="panel" id="p-files"><div class="phead"><i class="grab"></i><b>קבצים</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody"><div id="fileCard"></div></div></div>
 <div class="panel" id="p-pages"><div class="phead"><i class="grab"></i><b>עמודים להדפסה</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
       <div class="row"><div class="grow muted" id="selCount"></div></div>
@@ -455,6 +466,11 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
 "use strict";
 /* ---------- אייקונים ---------- */
 const P={
+ rotate:'<path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/>',
+ rotl:'<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v5h5"/>',
+ lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+ unlock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/>',
+ link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
  grip:'<circle cx="9" cy="6" r="1.3" fill="currentColor"/><circle cx="15" cy="6" r="1.3" fill="currentColor"/><circle cx="9" cy="12" r="1.3" fill="currentColor"/><circle cx="15" cy="12" r="1.3" fill="currentColor"/><circle cx="9" cy="18" r="1.3" fill="currentColor"/><circle cx="15" cy="18" r="1.3" fill="currentColor"/>',
  book:'<path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5z"/><path d="M12 6v14.5"/>',
  printer:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17" cy="12" r=".6" fill="currentColor"/>',
@@ -483,7 +499,7 @@ function fillIcons(){
  const m={'i-pages':'pages','i-eye':'eye','i-book':'book','i-sliders':'sliders','i-share':'share','i-pdf':'pdf','i-android':'android','i-wifi':'wifi','i-plus':'plus','i-star':'star','i-text':'text','i-info':'info','n-print':'file','n-printer':'printer','n-more':'more'};
  for(const k in m){const e=document.getElementById(k);if(e)e.innerHTML=ic(m[k],'sm').replace('ic sm','ic'+(k.startsWith('n-')?'':' sm'))}
  $('pvNext').innerHTML=ic('left');$('pvPrev').innerHTML=ic('right');
- const t={'t-files':'file','t-pages':'pages','t-set':'sliders','t-share':'share'};for(const k in t)$(k).innerHTML=ic(t[k]);
+ const t={'t-files':'file','t-pages':'pages','t-set':'sliders','t-rot':'rotate','t-share':'share'};for(const k in t)$(k).innerHTML=ic(t[k]);
  $('menuBtn').innerHTML=ic('more');document.querySelectorAll('.pclose').forEach(b=>b.innerHTML=ic('x','sm'));$('i-book').innerHTML=ic('book');
 }
 const $=id=>document.getElementById(id);
@@ -594,22 +610,32 @@ function sizeTyped(k){
 function initPinch(){
  const st=$('pvStage'),bd=$('pvBadge');let pin=null,last=0;
  const dist=e=>Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+ const ang=e=>Math.atan2(e.touches[1].clientY-e.touches[0].clientY,e.touches[1].clientX-e.touches[0].clientX)*180/Math.PI;
+ const label=()=>{const c=pin&&pin.cell?curCell():null;return (c?(c.p||100)+'%':sizeText())+(S.rotFree?' · \u2066'+getRot()+'°\u2069':'')};
  st.addEventListener('touchstart',e=>{
   if(e.touches.length!==2||!S.doc||!S.sel.length)return;
   e.preventDefault();
-  const start=S.set.scale==='custom'?S.set.scalePct:(S.effPct||100);
-  pin={d:Math.max(10,dist(e)),p:start};
-  if(S.set.scale!=='custom'){S.set.scale='custom';S.set.scalePct=clampPct(start);renderSettings()}
-  bd.textContent=sizeText();bd.style.display='block';
+  const c=S.panel==='rot'?curCell():null;
+  if(c)pin={d:Math.max(10,dist(e)),p:c.p||100,cell:true};
+  else{
+   const start=S.set.scale==='custom'?S.set.scalePct:(S.effPct||100);
+   pin={d:Math.max(10,dist(e)),p:start};
+   if(S.set.scale!=='custom'){S.set.scale='custom';S.set.scalePct=clampPct(start);renderSettings()}
+  }
+  pin.a=ang(e);pin.r=getRot();
+  bd.textContent=label();bd.style.display='block';
  },{passive:false});
  st.addEventListener('touchmove',e=>{
   if(!pin||e.touches.length!==2)return;
   e.preventDefault();
-  S.set.scalePct=clampPct(pin.p*dist(e)/pin.d);
-  syncSize();bd.textContent=sizeText();
+  const k=dist(e)/pin.d;
+  if(pin.cell){const c=curCell();if(c)c.p=Math.max(10,Math.min(400,Math.round(pin.p*k)))}
+  else{S.set.scalePct=clampPct(pin.p*k);syncSize()}
+  if(S.rotFree){let d=ang(e)-pin.a;if(d>180)d-=360;if(d<-180)d+=360;const v=normDeg(pin.r+d),cc=curCell();if(cc)cc.r=v;else S.set.rot=v}
+  bd.textContent=label();
   const now=Date.now();if(now-last>130){last=now;clearTimeout(pvTimer);preview()}
  },{passive:false});
- const end=e=>{if(!pin||e.touches.length>=2)return;pin=null;changed();setTimeout(()=>{bd.style.display='none'},900)};
+ const end=e=>{if(!pin||e.touches.length>=2)return;pin=null;changed();if(S.panel==='rot')renderRot();setTimeout(()=>{bd.style.display='none'},900)};
  st.addEventListener('touchend',end);st.addEventListener('touchcancel',end);
 }
 /* התצוגה נשארת מוצמדת למעלה בזמן שגוללים בהגדרות */
@@ -769,13 +795,59 @@ function sadarDetect(d){
  LS.set('last',S.set);renderFile();renderSettings();changed();
  toast('זוהו קבצי קונטרס (צד A וצד B) – ההגדרות נקבעו אוטומטית. כדאי לבדוק ב"דפדוף בקונטרס"',5000);
 }
+/* ---------- סיבוב וגודל: לכל העותקים יחד, או לכל עותק בנפרד ---------- */
+function cellsPayload(){const c=S.set.cells||{},ks=Object.keys(c).map(Number);if(S.set.linkAll!==false||!ks.length)return [];const n=Math.max(...ks)+1,a=[];for(let i=0;i<n;i++)a.push({r:(c[i]&&c[i].r)||0,p:(c[i]&&c[i].p)||100});return a}
+function cellCount(){return (S.cells||[]).length}
+function perCell(){return S.set.linkAll===false&&cellCount()>1}
+function curCell(){if(!perCell())return null;if(S.cellSel==null||S.cellSel>=cellCount())S.cellSel=0;const c=S.set.cells||(S.set.cells={});return c[S.cellSel]||(c[S.cellSel]={r:0,p:100})}
+function normDeg(v){v=((v%360)+360)%360;if(v>180)v-=360;return Math.round(v*10)/10}
+function getRot(){const c=curCell();return c?c.r:(S.set.rot||0)}
+function setRot(v,soft){v=normDeg(v);const c=curCell();if(c)c.r=v;else S.set.rot=v;if(!soft)renderRot();changed()}
+function rotBy(d){setRot(getRot()+d)}
+function cellPctBy(d){const c=curCell();if(!c)return;c.p=Math.max(10,Math.min(400,Math.round((c.p||100)+d)));renderRot();changed()}
+function rotReset(){const c=curCell();if(c){c.r=0;c.p=100}else S.set.rot=0;renderRot();changed()}
+function toggleLink(){S.set.linkAll=S.set.linkAll===false;if(S.set.linkAll!==false){S.cellSel=null}else{S.cellSel=0;toast('געו בעותק שבדף כדי לבחור אותו')}renderRot();hiCell();changed()}
+function renderRot(){
+ const b=$('rotBody');if(!b)return;const pc=perCell(),c=curCell(),many=cellCount()>1;
+ b.innerHTML=`<div class="rrow">
+   <button class="rbtn" onclick="rotBy(-90)" aria-label="רבע סיבוב שמאלה">${ic('rotl','sm')}</button>
+   <button class="rbtn" dir="ltr" onclick="rotBy(-1)">−1°</button>
+   <input class="rdeg" id="rotDeg" type="number" inputmode="decimal" step="0.5" value="${getRot()}" onchange="setRot(parseFloat(this.value)||0)" aria-label="מעלות">
+   <button class="rbtn" dir="ltr" onclick="rotBy(1)">+1°</button>
+   <button class="rbtn" onclick="rotBy(90)" aria-label="רבע סיבוב ימינה">${ic('rotate','sm')}</button>
+  </div>
+  <div class="rrow">
+   <button class="rbtn wide ${S.rotFree?'on':''}" onclick="S.rotFree=!S.rotFree;renderRot();if(S.rotFree)toast('סובבו את המסמך בשתי אצבעות')">${ic(S.rotFree?'unlock':'lock','sm')}${S.rotFree?'סיבוב ביד פתוח':'סיבוב ביד נעול'}</button>
+   ${many?`<button class="rbtn wide ${pc?'':'on'}" onclick="toggleLink()">${ic('link','sm')}${pc?'כל עותק בנפרד':'כל העותקים יחד'}</button>`:''}
+   <button class="rbtn" onclick="rotReset()">איפוס</button>
+  </div>
+  ${pc?`<div class="rrow"><span class="tiny" style="flex:1">עותק ${S.cellSel+1} מתוך ${cellCount()} · געו בעותק אחר כדי לעבור אליו</span><button class="rbtn" onclick="cellPctBy(-5)">−</button><b style="min-width:48px;text-align:center">${c.p||100}%</b><button class="rbtn" onclick="cellPctBy(5)">+</button></div>`:''}`;
+ hiCell();
+}
+/* המלבן שבו התמונה מוצגת בפועל בתוך אזור התצוגה */
+function imgBox(){const st=$('pvStage'),im=st.querySelector('img');if(!im||!im.naturalWidth)return null;const r=im.getBoundingClientRect(),k=Math.min(r.width/im.naturalWidth,r.height/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k;return {x:r.left+(r.width-w)/2,y:r.top+(r.height-h)/2,w,h}}
+function hiCell(){
+ const h=$('cellHi');if(!h)return;
+ if(S.panel!=='rot'||!perCell()||!S.cells||!S.cells[S.cellSel]){h.style.display='none';return}
+ const b=imgBox();if(!b){h.style.display='none';return}
+ const p=h.parentElement.getBoundingClientRect(),c=S.cells[S.cellSel];
+ h.style.cssText=`display:block;left:${b.x-p.left+c[0]*b.w}px;top:${b.y-p.top+c[1]*b.h}px;width:${c[2]*b.w}px;height:${c[3]*b.h}px`;
+}
+function initCellTap(){
+ $('pvStage').addEventListener('click',e=>{
+  if(S.panel!=='rot'||!perCell())return;const b=imgBox();if(!b)return;
+  const x=(e.clientX-b.x)/b.w,y=(e.clientY-b.y)/b.h;
+  const k=(S.cells||[]).findIndex(c=>x>=c[0]&&x<=c[0]+c[2]&&y>=c[1]&&y<=c[1]+c[3]);
+  if(k>=0){S.cellSel=k;renderRot()}
+ });
+}
 function payload(extra){
  const s=S.set;
  return JSON.stringify(Object.assign({
   pages:S.sel.slice(),paperW:s.paperW,paperH:s.paperH,paperName:s.paper==='custom'?'':s.paper,mediaType:s.mediaType||'',
   orientation:s.orientation,nup:s.nup,repeat:!!s.repeat&&s.nup>1,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
   copies:s.copies,collate:s.collate,color:!!s.color&&(!S.caps||S.caps.color),darkness:s.darkness,quality:s.quality,
-  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
+  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,rot:s.rot||0,cells:cellsPayload(),fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }
 let pvTimer=0;
 function changed(){LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}
@@ -1091,14 +1163,16 @@ function resetDefaults(){LS.set('defaults',{});S.set=Object.assign({},DEF);rende
 function panel(id){
  document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+id));
  const tall=$('p-'+id).classList.contains('tall');
- document.body.classList.add('panel-open');document.body.classList.toggle('panel-half',!tall);document.body.classList.toggle('panel-tall',tall);
+ const mini=$('p-'+id).classList.contains('mini');
+ document.body.classList.add('panel-open');document.body.classList.toggle('panel-half',!tall&&!mini);document.body.classList.toggle('panel-tall',tall);document.body.classList.toggle('panel-mini',mini);
+ if(id==='rot')renderRot();
  S.panel=id;$('p-'+id).querySelector('.pbody').scrollTop=0;
  if(id==='printers'){renderPlist();renderInfo();if(!S.printers.length&&!S.searching)discover(false)}
 }
 function closePanel(){
  if(!S.panel)return;
  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
- document.body.classList.remove('panel-open','panel-half','panel-tall');S.panel=null;
+ document.body.classList.remove('panel-open','panel-half','panel-tall','panel-mini');S.panel=null;hiCell();
 }
 /* תאימות: "לשוניות" הישנות נפתחות עכשיו כחלוניות */
 function tab(t){if(t==='print')closePanel();else panel(t)}
@@ -1118,7 +1192,7 @@ const App={
      d.pages.forEach((p,i)=>{const k=cnt[p.src]=(cnt[p.src]||0);cnt[p.src]++;const old=order[p.src];if(local[old]&&local[old].has(k))S.sel.push(i)});
      toast('סדר הקבצים עודכן');
     }
-    else S.sel=d.pages.map((_,i)=>i);
+    else{S.sel=d.pages.map((_,i)=>i);S.set.rot=0;S.set.cells={};S.cellSel=null}
     S.pendingReorder=null;
     closeOv();
     sadarDetect(d);}
@@ -1147,6 +1221,7 @@ const App={
    case 'preview':
     if(d.seq!==S.pvSeq)return;
     $('bkOffer').style.display=looksBooklet()?'':'none';
+    S.cells=d.cells||[];
     S.sheets=d.sheets;S.paper=d.paper;S.sheet=d.sheet;
     S.fitW=d.fitW||0;S.fitH=d.fitH||0;S.effPct=d.effPct||0;
     if(S.set.scale==='custom')syncSize(document.activeElement===$('cwm')?'w':document.activeElement===$('chm')?'h':document.activeElement===$('pctN')?'p':'');
@@ -1156,7 +1231,7 @@ const App={
     $('pvNext').disabled=d.sheet>=d.sheets-1;$('pvPrev').disabled=d.sheet<=0;
     if(d.src)$('pvMiniImg').src=d.src;else $('pvMiniImg').removeAttribute('src');
     $('pvMiniInfo').textContent=$('pvInfo').textContent;$('pvMiniNext').disabled=$('pvNext').disabled;$('pvMiniPrev').disabled=$('pvPrev').disabled;
-    updateDock();break;
+    updateDock();{const im=$('pvStage').querySelector('img');if(im)im.onload=hiCell}if(S.panel==='rot'&&!$('rotDeg').matches(':focus'))renderRot();break;
    case 'previewError':$('pvStage').innerHTML='<span class="muted">התצוגה המקדימה נכשלה</span>';break;
    case 'printer':
     savePrinter(d);renderPlist();foundDuringFind(d);
@@ -1202,6 +1277,7 @@ window.App=App;
  fillIcons();initPinch();
  syncNative();
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
+ S.set.rot=0;S.set.cells={};S.set.linkAll=true;S.rotFree=false;initCellTap();
  $('ver').textContent=Native.version();
  $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');
  initFileDrag();

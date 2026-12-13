@@ -386,6 +386,7 @@ public class MainActivity extends Activity {
                     o.put("land", lay.isLandscape(Math.max(0, Math.min(sheet, lay.sheets.size() - 1))));
                     int idx = Math.max(0, Math.min(sheet, lay.sheets.size() - 1));
                     o.put("sheet", idx);
+                    o.put("cells", lay.cellRects(idx));
                     if (!lay.sheets.isEmpty()) {
                         float[] fi = lay.fitInfo(idx);
                         if (fi != null) {

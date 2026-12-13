@@ -14,6 +14,9 @@ final class Settings {
     boolean repeat = false;
     boolean frontBack = false;          // קובץ א' מקדימה, קובץ ב' מאחור
     boolean fbSwap = false;             // החלפה: השני מקדימה
+    float rot = 0;                      // סיבוב התוכן במעלות (עם כיוון השעון)
+    float[] cellRot = new float[0];     // סיבוב נוסף לכל משבצת בדף
+    float[] cellPct = new float[0];     // גודל יחסי לכל משבצת (100 = רגיל)
     boolean fbBackRev = false;          // עמודי הקובץ האחורי בסדר הפוך             // הכפלה: אותו עמוד ממלא את כל הדף
     boolean rtl = true;
     boolean border = false;
@@ -59,6 +62,17 @@ final class Settings {
             s.frontBack = o.optBoolean("frontBack", false);
             s.fbSwap = o.optBoolean("fbSwap", false);
             s.fbBackRev = o.optBoolean("fbBackRev", false);
+            s.rot = (float) o.optDouble("rot", 0);
+            org.json.JSONArray ca = o.optJSONArray("cells");
+            if (ca != null) {
+                s.cellRot = new float[ca.length()];
+                s.cellPct = new float[ca.length()];
+                for (int i = 0; i < ca.length(); i++) {
+                    JSONObject c = ca.optJSONObject(i);
+                    s.cellRot[i] = c == null ? 0 : (float) c.optDouble("r", 0);
+                    s.cellPct[i] = c == null ? 100 : (float) Math.max(5, Math.min(600, c.optDouble("p", 100)));
+                }
+            }
             s.flipBack = o.optBoolean("flipBack", false);
             s.rtl = o.optBoolean("rtl", true);
             s.border = o.optBoolean("border", false);

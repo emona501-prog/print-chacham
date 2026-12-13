@@ -18,6 +18,7 @@ final class Layout {
     /** משבצת אחת בדף: איזה עמוד ואיפה (בנקודות, ביחס לדף ה"לוגי"). */
     static final class Cell {
         int page;
+        int k;      // מספר המשבצת בדף
         RectF rect;
     }
 
@@ -250,9 +251,12 @@ final class Layout {
     Matrix cellMatrix(Cell c) {
         Doc.Page p = doc.pages.get(c.page);
         float sc = scaleOf(c);
+        if (c.k < s.cellPct.length) sc *= s.cellPct[c.k] / 100f;
+        float rot = s.rot + (c.k < s.cellRot.length ? s.cellRot[c.k] : 0);
         Matrix m = new Matrix();
         m.postTranslate(-p.w / 2f, -p.h / 2f);
         m.postScale(sc, sc);
+        if (rot != 0) m.postRotate(rot);
         m.postTranslate(c.rect.centerX(), c.rect.centerY());
         return m;
     }
@@ -265,7 +269,9 @@ final class Layout {
         Canvas cv = new Canvas(band);
         Matrix sm = sheetMatrix(sh, dpi, bandTop, backMode);
         Rect bounds = new Rect(0, 0, band.getWidth(), band.getHeight());
-        for (Cell c : sh.cells) {
+        for (int ci = 0; ci < sh.cells.size(); ci++) {
+            Cell c = sh.cells.get(ci);
+            c.k = ci;
             Matrix m = cellMatrix(c);
             m.postConcat(sm);
             RectF r = new RectF(c.rect);
@@ -290,6 +296,19 @@ final class Layout {
     /** תצוגה מקדימה של דף שלם ברוחב נתון. */
     /** לתצוגה בלבד: דף לרוחב מוצג ישר (לא מסובב כמו שהוא נכנס למדפסת) */
     boolean logical = false;
+
+    /** מיקום המשבצות בדף (0..1 מתוך הדף כפי שהוא מוצג ישר) – לבחירת עותק בנגיעה */
+    org.json.JSONArray cellRects(int idx) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        if (idx < 0 || idx >= sheets.size()) return a;
+        Sheet sh = sheets.get(idx);
+        float lw = sh.landscape ? hp : wp, lh = sh.landscape ? wp : hp;
+        try {
+            for (Cell c : sh.cells)
+                a.put(new org.json.JSONArray().put(c.rect.left / lw).put(c.rect.top / lh).put(c.rect.width() / lw).put(c.rect.height() / lh));
+        } catch (Exception ignored) {}
+        return a;
+    }
 
     boolean isLandscape(int idx) { return idx >= 0 && idx < sheets.size() && sheets.get(idx).landscape; }
 
