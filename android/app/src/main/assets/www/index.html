@@ -189,7 +189,9 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 html,body{height:100%;overflow:hidden}
 body{padding-bottom:0}
 #app{height:100%;display:flex;flex-direction:column;transition:padding-bottom .22s ease}
-body.panel-half #app{padding-bottom:58vh}
+body.panel-half #app{padding-bottom:40vh}
+body.panel-half #top{display:none}
+body.panel-half #stageWrap{padding-top:8px}
 #top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
 .hbtn{width:42px;height:42px;border-radius:50%;background:transparent;box-shadow:none;color:var(--ink)}
 .hbtn .badge{position:absolute;top:7px;left:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg)}
@@ -208,8 +210,8 @@ body.panel-half #app{padding-bottom:58vh}
 #fileEmpty .two{width:100%;max-width:340px;margin-top:22px}
 #pvCard{flex:1;min-height:0;display:none;flex-direction:column}
 #pvCard .pv{flex:1;min-height:0;gap:0}
-#pvCard .pv .stage{background:transparent;padding:6px 2px;min-height:0;height:100%;border-radius:0}
-#pvCard .pv img{max-height:100%;max-width:100%;box-shadow:0 8px 26px rgba(27,36,51,.18)}
+#pvCard .pv .stage{touch-action:none;background:transparent;padding:6px 2px;min-height:0;height:100%;border-radius:0}
+#pvCard .pv img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;background:none;box-shadow:none;filter:drop-shadow(0 6px 14px rgba(27,36,51,.2))}
 #pvCard .pv .nav{background:transparent;color:var(--ink);width:36px;height:60px;flex:none}
 #pvCard .pv .nav:disabled{opacity:.15}
 #pvInfo{padding:4px 10px 2px;font-size:13px;min-height:22px}
@@ -227,9 +229,9 @@ body.has-doc #fileEmpty{display:none}
 body.panel-open #tools,body.panel-open .dock,body.panel-open #quick{display:none}
 /* חלוניות */
 #pback{position:fixed;inset:0;z-index:10;display:none}
-body.panel-open #pback{display:block}
+body.panel-tall #pback{display:block}
 body.panel-tall #pback{background:rgba(14,22,40,.4)}
-.panel{position:fixed;left:0;right:0;bottom:0;z-index:11;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -10px 30px -14px rgba(20,33,61,.4);height:58vh;display:none;flex-direction:column}
+.panel{position:fixed;left:0;right:0;bottom:0;z-index:11;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -10px 30px -14px rgba(20,33,61,.4);height:40vh;display:none;flex-direction:column}
 .panel.tall{height:88vh}
 .panel.on{display:flex;animation:up .2s ease}
 .phead{display:flex;align-items:center;padding:14px 18px 8px;position:relative;flex:none}
@@ -242,6 +244,27 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
 .panel .thumbs{max-height:none}
 .panel #fileCard>h3{display:none}
 .toast{top:68px;bottom:auto}.snack{top:68px;bottom:auto}
+/* חלונית צפופה ומסודרת – כדי שהמסמך יישאר גדול */
+.panel:not(.tall) .phead{padding:12px 16px 4px}
+.panel:not(.tall) .phead b{font-size:15px}
+.panel:not(.tall) .pclose{width:32px;height:32px}
+.panel:not(.tall) .pbody{padding:0 16px calc(14px + env(safe-area-inset-bottom))}
+.panel .set{padding:9px 0}
+.panel .set>label,.panel .set .lbl{font-size:13px;color:var(--soft);margin-bottom:5px}
+.panel .seg button{min-height:34px;padding:6px 3px;font-size:13px}
+.panel .step button{width:42px;height:38px;font-size:20px}
+.panel .step input{height:38px;width:54px;font-size:16px}
+.panel select,.panel .inp{padding:8px 10px}
+.panel .tog{padding:4px 0;font-size:14px}
+.panel .sw{width:44px;height:26px}.panel .sw::after{width:20px;height:20px}.panel .sw.on::after{right:21px}
+.panel .chip{padding:5px 11px;font-size:13px}
+.panel .three{margin-top:8px}
+.panel .range{padding:8px 10px;margin-top:8px}
+.panel .thumbs{grid-template-columns:repeat(5,1fr);gap:7px}
+/* עותקים: התווית והכפתור באותה שורה */
+.panel .set.inline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.panel .set.inline .lbl{margin:0}
+.panel .set.inline .tog{width:100%}
 </style>
 </head>
 <body>
@@ -297,7 +320,7 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
 </div></div>
 <div class="panel" id="p-set"><div class="phead"><i class="grab"></i><b>הגדרות הדפסה</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
 
-      <div class="set"><span class="lbl">עותקים</span>
+      <div class="set inline"><span class="lbl">עותקים</span>
         <div class="row">
           <div class="step"><button onclick="copies(1)">+</button><input id="copies" type="number" min="1" max="999" value="1" onchange="copies(0)"><button onclick="copies(-1)">−</button></div>
           <div class="grow"></div>
@@ -339,7 +362,7 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
             <div><span class="tiny">גובה התוכן (מ"מ)</span><input class="inp" id="chm" type="number" inputmode="decimal" min="1" step="0.5" oninput="sizeTyped('h')"></div>
             <div><span class="tiny">אחוזים</span><input class="inp" id="pctN" type="number" inputmode="decimal" min="5" max="400" step="1" oninput="sizeTyped('p')"></div>
           </div>
-          <div class="tiny" style="margin-top:8px">הרוחב והגובה נשמרים ביחס המקורי. אפשר גם לצבוט את הדף בתצוגה למעלה. 100% = התוכן ממלא את הדף.</div>
+          <div class="tiny" style="margin-top:8px">הרוחב והגובה נשמרים ביחס המקורי. אפשר גם לצבוט את המסמך בשתי אצבעות בתצוגה למעלה. 100% = התוכן ממלא את הדף.</div>
           <div class="chips" style="margin-top:8px"><button class="chip" onclick="setPct(50)">50%</button><button class="chip" onclick="setPct(75)">75%</button><button class="chip" onclick="setPct(100)">100%</button></div>
         </div>
       </div>
