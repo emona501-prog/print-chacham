@@ -184,27 +184,105 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 .snack.on{display:flex}
 .snack button{color:#FFD08A;font-weight:800;padding:6px 10px}
 .foot{text-align:center;color:var(--soft);font-size:12.5px;margin:20px 0 6px}
+
+/* ===== עיצוב נקי: מסך אחד, התצוגה במרכז, כל השאר בחלוניות ===== */
+html,body{height:100%;overflow:hidden}
+body{padding-bottom:0}
+#app{height:100%;display:flex;flex-direction:column;transition:padding-bottom .22s ease}
+body.panel-half #app{padding-bottom:58vh}
+#top{display:flex;align-items:center;gap:8px;padding:10px 12px 6px}
+.hbtn{width:42px;height:42px;border-radius:50%;background:transparent;box-shadow:none;color:var(--ink)}
+.hbtn .badge{position:absolute;top:7px;left:7px;width:10px;height:10px;border-radius:50%;background:var(--red);border:2px solid var(--bg)}
+.prbar{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:#fff;border-radius:999px;padding:8px 16px;text-align:start;min-height:46px;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.prbar b{display:block;font-size:14.5px;line-height:1.2}
+.prbar small{display:block;font-size:12px;color:var(--soft);line-height:1.3}
+.prbar .dot{margin:0;width:10px;height:10px;flex:none}
+.prbar .ic{color:#9AA3B2}
+#quick{display:none;align-items:center;justify-content:center;gap:8px;margin:2px 14px 0;padding:7px 12px;color:var(--soft);font-size:13.5px;width:calc(100% - 28px)}
+#quick b{color:var(--ink);font-weight:600}
+#quick .ic{width:16px;height:16px}
+#stageWrap{flex:1;min-height:0;display:flex;flex-direction:column;padding:4px 6px 0}
+#fileEmpty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 26px}
+#fileEmpty .big{width:84px;height:84px;border-radius:28px;background:#fff;display:grid;place-items:center;color:var(--navy);margin-bottom:18px}
+#fileEmpty h2{margin:0 0 6px;font-size:22px}
+#fileEmpty .two{width:100%;max-width:340px;margin-top:22px}
+#pvCard{flex:1;min-height:0;display:none;flex-direction:column}
+#pvCard .pv{flex:1;min-height:0;gap:0}
+#pvCard .pv .stage{background:transparent;padding:6px 2px;min-height:0;height:100%;border-radius:0}
+#pvCard .pv img{max-height:100%;max-width:100%;box-shadow:0 8px 26px rgba(27,36,51,.18)}
+#pvCard .pv .nav{background:transparent;color:var(--ink);width:36px;height:60px;flex:none}
+#pvCard .pv .nav:disabled{opacity:.15}
+#pvInfo{padding:4px 10px 2px;font-size:13px;min-height:22px}
+#tools{display:none;justify-content:space-around;padding:4px 8px 2px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;min-width:62px;color:var(--ink);border-radius:14px}
+.tool em{font-style:normal;font-size:11.5px;color:var(--soft);font-weight:600;white-space:nowrap}
+.tool:active{background:rgba(30,64,124,.08)}
+.dock{position:static;background:none;padding:6px 14px calc(12px + env(safe-area-inset-bottom));display:none}
+.dock .btn{min-height:54px;font-size:17px;border-radius:999px;box-shadow:none}
+body.has-doc #quick{display:flex}
+body.has-doc #pvCard{display:flex}
+body.has-doc #tools{display:flex}
+body.has-doc .dock{display:block}
+body.has-doc #fileEmpty{display:none}
+body.panel-open #tools,body.panel-open .dock,body.panel-open #quick{display:none}
+/* חלוניות */
+#pback{position:fixed;inset:0;z-index:10;display:none}
+body.panel-open #pback{display:block}
+body.panel-tall #pback{background:rgba(14,22,40,.4)}
+.panel{position:fixed;left:0;right:0;bottom:0;z-index:11;background:#fff;border-radius:22px 22px 0 0;box-shadow:0 -10px 30px -14px rgba(20,33,61,.4);height:58vh;display:none;flex-direction:column}
+.panel.tall{height:88vh}
+.panel.on{display:flex;animation:up .2s ease}
+.phead{display:flex;align-items:center;padding:14px 18px 8px;position:relative;flex:none}
+.phead b{flex:1;font-size:17px}
+.phead .grab{position:absolute;top:6px;left:50%;width:38px;height:4px;margin-left:-19px;border-radius:4px;background:#DADDE3}
+.pclose{width:36px;height:36px;border-radius:50%;background:#F3F4F7;color:#6B7280;display:grid;place-items:center}
+.pbody{flex:1;overflow:auto;padding:2px 18px calc(22px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.panel .card{background:none;box-shadow:none;padding:0;margin:0 0 22px;border-radius:0}
+.panel .card h3{font-size:14px;color:var(--soft);font-weight:700}
+.panel .thumbs{max-height:none}
+.panel #fileCard>h3{display:none}
+.toast{top:68px;bottom:auto}.snack{top:68px;bottom:auto}
 </style>
 </head>
 <body>
 
-<header>
-  <button class="hbtn" id="backBtn" onclick="App.back()" style="display:none" aria-label="חזרה"></button>
-  <img src="logo.png" alt="">
-  <div class="grow"><h1>הדפסה חכמה</h1><small id="hver">חי אפליקציות</small></div>
-  <button class="hbtn" id="updBtn" onclick="updOpen()" aria-label="עדכון גרסה"></button>
-</header>
+<div id="app">
+  <header id="top">
+    <button class="hbtn" id="backBtn" onclick="App.back()" style="display:none" aria-label="חזרה"></button>
+    <button class="prbar" id="prCard" onclick="tab('printers')"></button>
+    <button class="hbtn" id="updBtn" onclick="updOpen()" style="display:none" aria-label="עדכון גרסה"></button>
+    <button class="hbtn" id="menuBtn" onclick="tab('more')" aria-label="תפריט"></button>
+  </header>
 
-<!-- ================= לשונית הדפסה ================= -->
-<section class="tab on" id="t-print"><div class="wrap">
+  <button id="quick" onclick="panel('set')"></button>
 
-  <div class="card" id="prCard" onclick="tab('printers')"></div>
+  <main id="stageWrap">
+    <div id="fileEmpty"></div>
+    <div id="pvCard">
+      <div class="pv">
+        <button class="nav" id="pvPrev" onclick="sheetGo(-1)"></button>
+        <div class="stage" id="pvStage"><span class="spin dk"></span></div>
+        <button class="nav" id="pvNext" onclick="sheetGo(1)"></button>
+        <div class="pvBadge" id="pvBadge"></div>
+      </div>
+      <div class="center muted" id="pvInfo"></div>
+    </div>
+  </main>
 
-  <div class="card" id="fileCard"></div>
+  <div id="tools">
+    <button class="tool" onclick="panel('files')"><span id="t-files"></span><em id="tl-files">קבצים</em></button>
+    <button class="tool" onclick="panel('pages')"><span id="t-pages"></span><em id="tl-pages">עמודים</em></button>
+    <button class="tool" onclick="panel('set')"><span id="t-set"></span><em>הגדרות</em></button>
+    <button class="tool" id="bkOffer" style="display:none" onclick="bookOpen()"><span id="i-book"></span><em>קונטרס</em></button>
+    <button class="tool" onclick="panel('share')"><span id="t-share"></span><em>שיתוף</em></button>
+  </div>
 
-  <div id="docArea" style="display:none">
-    <div class="card">
-      <h3><span id="i-pages"></span>עמודים להדפסה</h3>
+  <div class="dock" id="dock"><button class="btn" id="printBtn" onclick="doPrint()"></button></div>
+</div>
+
+<div id="pback" onclick="closePanel()"></div>
+<div class="panel" id="p-files"><div class="phead"><i class="grab"></i><b>קבצים</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody"><div id="fileCard"></div></div></div>
+<div class="panel" id="p-pages"><div class="phead"><i class="grab"></i><b>עמודים להדפסה</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
       <div class="row"><div class="grow muted" id="selCount"></div></div>
       <div class="chips" style="margin-top:10px">
         <button class="chip" onclick="selAll(true)">הכל</button>
@@ -216,27 +294,8 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
       <input class="range" id="range" inputmode="text" placeholder="טווח עמודים, למשל 1-5, 8, 10-12" oninput="rangeTyped()">
       <div class="tiny" style="margin-top:6px">לחיצה על עמוד מדלגת עליו או מחזירה אותו</div>
       <div class="thumbs" id="thumbs"></div>
-    </div>
-
-    <div id="pvMark"></div>
-    <div class="card" id="pvCard">
-      <h3><span id="i-eye"></span>כך זה ייראה על הנייר</h3>
-      <div class="pv">
-        <button class="nav" id="pvPrev" onclick="sheetGo(-1)"></button>
-        <div class="stage" id="pvStage"><span class="spin dk"></span></div>
-        <button class="nav" id="pvNext" onclick="sheetGo(1)"></button>
-        <div class="pvBadge" id="pvBadge"></div>
-      </div>
-      <div class="center muted" id="pvInfo" style="margin-top:8px"></div>
-      <div class="center tiny pvHint" style="margin-top:4px">צביטה בשתי אצבעות על הדף מקטינה או מגדילה את התוכן</div>
-      <div id="bkOffer" style="display:none" class="fb on" >
-        <div class="row"><div class="grow"><b>זוהה קונטרס מקופל</b><div class="tiny">כל דף A4 לרוחב = שני עמודי A5. אפשר לדפדף ולראות איך החוברת תצא אחרי קיפול.</div></div></div>
-        <button class="btn block" style="margin-top:10px" onclick="bookOpen()"><span id="i-book"></span>דפדוף בקונטרס</button>
-      </div>
-    </div>
-
-    <div class="card" id="setCard">
-      <h3><span id="i-sliders"></span>הגדרות הדפסה</h3>
+</div></div>
+<div class="panel" id="p-set"><div class="phead"><i class="grab"></i><b>הגדרות הדפסה</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
 
       <div class="set"><span class="lbl">עותקים</span>
         <div class="row">
@@ -303,21 +362,15 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
         <div class="set"><div class="tog"><span>להדפיס מהסוף להתחלה</span><button class="sw" id="sw-reverse" onclick="sw('reverse')"></button></div></div>
       </div>
       <button class="more" id="advBtn" onclick="toggleAdv()"></button>
-    </div>
-
-    <div class="card">
-      <h3><span id="i-share"></span>עוד אפשרויות</h3>
+</div></div>
+<div class="panel" id="p-share"><div class="phead"><i class="grab"></i><b>שמירה ושיתוף</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
       <div class="two" style="margin-top:0">
         <button class="btn sec" onclick="sharePdf()"><span id="i-pdf"></span>שמור / שתף PDF</button>
         <button class="btn sec" onclick="systemPrint()"><span id="i-android"></span>הדפסה דרך אנדרואיד</button>
       </div>
       <div class="tiny" style="margin-top:8px">"שמור / שתף" יוצר קובץ PDF מוכן עם כל ההגדרות, לשליחה בווטסאפ או לשמירה. "הדפסה דרך אנדרואיד" מתאימה גם למדפסות שלא נמצאו כאן.</div>
-    </div>
-  </div>
-</div></section>
-
-<!-- ================= לשונית מדפסות ================= -->
-<section class="tab" id="t-printers"><div class="wrap">
+</div></div>
+<div class="panel tall" id="p-printers"><div class="phead"><i class="grab"></i><b>מדפסות</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
   <div class="card">
     <h3><span id="i-wifi"></span>מדפסות ברשת הביתית</h3>
     <button class="btn block" id="scanBtn" onclick="discover(false)"></button>
@@ -333,10 +386,8 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
   </div>
 
   <div class="card" id="infoCard" style="display:none"></div>
-</div></section>
-
-<!-- ================= לשונית עוד ================= -->
-<section class="tab" id="t-more"><div class="wrap">
+</div></div>
+<div class="panel tall" id="p-more"><div class="phead"><i class="grab"></i><b>עוד</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
   <div class="card">
     <h3><span id="i-star"></span>ברירות מחדל</h3>
     <div class="muted">שמירת ההגדרות הנוכחיות (נייר, צבע, כהות, עמודים בדף וכו') כך שייבחרו אוטומטית בכל פעם.</div>
@@ -355,6 +406,7 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
   </div>
   <div class="card">
     <h3><span id="i-info"></span>אודות</h3>
+    <div class="row" style="margin-bottom:12px"><img src="logo.png" alt="" style="width:46px;height:46px;border-radius:12px"><div><b style="font-size:17px">הדפסה חכמה</b><div class="tiny">חי אפליקציות</div></div></div>
     <dl class="kv"><dt>גרסה</dt><dd id="ver"></dd><dt>יוצר</dt><dd>חי אפליקציות</dd></dl>
     <div class="two">
       <button class="btn sec" onclick="Native.update()">בדיקת עדכון</button>
@@ -363,18 +415,10 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
     <div class="tiny" style="margin-top:8px" id="updMsg"></div>
     <div class="tiny" style="margin-top:6px">יצירת קשר בהודעות ווטסאפ בלבד.</div>
   </div>
-</div></section>
-
-<div class="dock" id="dock" style="display:none"><button class="btn" id="printBtn" onclick="doPrint()"></button></div>
-
-<nav>
-  <button class="on" data-t="print" onclick="tab('print')"><span id="n-print"></span>הדפסה</button>
-  <button data-t="printers" onclick="tab('printers')"><span id="n-printer"></span>מדפסות</button>
-  <button data-t="more" onclick="tab('more')"><span id="n-more"></span>עוד</button>
-</nav>
+</div></div>
 
 <div class="ov" id="ov" onclick="if(event.target===this&&S.ovClosable)closeOv()"><div class="sheet" id="ovBody"></div></div>
-<div id="pvMini"><div class="pv"><button class="nav" id="pvMiniPrev" onclick="sheetGo(-1)"></button><div class="stage" onclick="pvCard.scrollIntoView({behavior:'smooth'})"><img id="pvMiniImg" alt=""></div><button class="nav" id="pvMiniNext" onclick="sheetGo(1)"></button></div><div class="info" id="pvMiniInfo"></div></div>
+<div id="pvMini" style="display:none!important"><button id="pvMiniPrev"></button><img id="pvMiniImg" alt=""><button id="pvMiniNext"></button><div id="pvMiniInfo"></div></div>
 <div id="book">
   <div class="bkTop"><button class="bkBtn" onclick="bookClose()" aria-label="סגירה" id="bkX"></button><b>דפדוף בקונטרס</b><span class="tiny" id="bkInfo" style="color:#B9B3A4"></span></div>
   <div class="bkStage" id="bkStage"></div>
@@ -416,6 +460,8 @@ function fillIcons(){
  const m={'i-pages':'pages','i-eye':'eye','i-book':'book','i-sliders':'sliders','i-share':'share','i-pdf':'pdf','i-android':'android','i-wifi':'wifi','i-plus':'plus','i-star':'star','i-text':'text','i-info':'info','n-print':'file','n-printer':'printer','n-more':'more'};
  for(const k in m){const e=document.getElementById(k);if(e)e.innerHTML=ic(m[k],'sm').replace('ic sm','ic'+(k.startsWith('n-')?'':' sm'))}
  $('pvNext').innerHTML=ic('left');$('pvPrev').innerHTML=ic('right');
+ const t={'t-files':'file','t-pages':'pages','t-set':'sliders','t-share':'share'};for(const k in t)$(k).innerHTML=ic(t[k]);
+ $('menuBtn').innerHTML=ic('more');document.querySelectorAll('.pclose').forEach(b=>b.innerHTML=ic('x','sm'));$('i-book').innerHTML=ic('book');
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -723,10 +769,11 @@ function renderFile(){
  const f=$('fileCard');
  updateBack();
  if(!S.doc){
-  f.innerHTML=`<div class="drop"><div class="big">${ic('upload','lg')}</div><b>בחר קובץ להדפסה</b><div class="muted">PDF, תמונות או טקסט – אפשר כמה קבצים יחד</div>
+  f.innerHTML='';
+  $('fileEmpty').innerHTML=`<div class="big">${ic('upload','lg')}</div><h2>מה מדפיסים?</h2><div class="muted">PDF, תמונות או טקסט</div>
    <div class="two"><button class="btn" onclick="pick(false)">${ic('file','sm')}בחירת קובץ</button><button class="btn sec" onclick="textOpen()">${ic('text','sm')}כתיבת טקסט</button></div>
-   <div class="tiny" style="margin-top:12px">אפשר גם מווטסאפ, מהגלריה או מכל אפליקציה: "שיתוף" ← הדפסה חכמה</div></div>`;
-  $('docArea').style.display='none';$('dock').style.display='none';return;
+   <div class="tiny" style="margin-top:16px">או מכל אפליקציה: "שיתוף" ← הדפסה חכמה</div>`;
+  document.body.classList.remove('has-doc');if(S.panel&&S.panel!=='printers'&&S.panel!=='more')closePanel();renderTools();return;
  }
  const n=S.doc.pages.length, groups=[];
  S.doc.pages.forEach(p=>{const g=groups[p.src]||(groups[p.src]={label:p.label,count:0});g.count++});
@@ -736,7 +783,7 @@ function renderFile(){
   ${list.length>1?`<div class="tiny" style="margin-top:4px">לשינוי הסדר: גוררים את הקובץ בידית שבצד</div>`:''}
   ${list.length>1?`<div class="fb ${S.set.frontBack?'on':''}"><div class="tog" style="padding:0"><span><b>דו-צדדי: קובץ מקדימה, קובץ מאחור</b><br><span class="tiny">${S.set.frontBack?'הקובץ הראשון יודפס על צד א׳, והשני על הגב של אותם דפים':'למשל עלון: הקובץ הראשון בצד אחד, השני בגב'}</span></span><button class="sw ${S.set.frontBack?'on':''}" onclick="toggleFrontBack()"></button></div>${S.set.frontBack?`<button class="chip" style="margin-top:8px" onclick="S.set.fbSwap=!S.set.fbSwap;S.sheet=0;renderFile();changed()">${ic('flip','sm')} החלף צדדים</button>`:''}</div>`:''}
   <div class="three"><button class="btn sec" onclick="pick(true)">${ic('plus','sm')}הוסף קובץ</button><button class="btn sec" onclick="textOpen(true)">${ic('text','sm')}הוסף טקסט</button><button class="btn red" onclick="clearAll()">${ic('x','sm')}נקה הכל</button></div>`;
- $('docArea').style.display='';$('dock').style.display='';
+ document.body.classList.add('has-doc');renderTools();
 }
 function renderThumbs(){
  const n=S.doc.pages.length, set=new Set(S.sel);
@@ -770,7 +817,7 @@ function rangeTyped(){
 function pick(append){Native.pick(!!append)}
 function clearAll(){Native.clearDoc()}
 function snack(t,btn,fn,ms){const e=$('snack');$('snackT').textContent=t;const b=$('snackB');b.textContent=btn||'';b.style.display=btn?'':'none';b.onclick=()=>{e.classList.remove('on');fn&&fn()};e.classList.add('on');clearTimeout(e._h);e._h=setTimeout(()=>e.classList.remove('on'),ms||7000)}
-function updateBack(){const show=$('ov').classList.contains('on')||(S.tab&&S.tab!=='print')||!!S.doc;$('backBtn').style.display=show?'':'none'}
+function updateBack(){$('backBtn').style.display=S.doc?'':'none'}
 function updGo(){if($('updState'))$('updState').textContent='בודק…';Native.update()}
 function updOpen(){
  S.ovClosable=true;$('snack').classList.remove('on');
@@ -806,12 +853,23 @@ function stateOf(info){
 }
 function renderPrinterCard(){
  const c=$('prCard'),p=S.cur;
- if(!p){c.innerHTML=`<div class="pr"><div class="pic">${ic('printer')}</div><div class="grow"><b>לא נבחרה מדפסת</b><div class="muted">לחץ כדי לחפש מדפסת ברשת</div></div>${ic('left','sm')}</div>`;return}
- let st=S.status==='offline'?{cls:'bad',txt:'לא נמצאה ברשת כרגע'}:stateOf(S.info);
+ if(!p){c.innerHTML=`<span class="dot"></span><span class="grow"><b>בחירת מדפסת</b><small>לחץ כדי לחפש ברשת</small></span>${ic('down','sm')}`;return}
+ const st=S.status==='offline'?{cls:'bad',txt:'לא נמצאה ברשת'}:stateOf(S.info);
  const mk=markers(S.info).filter(m=>m.level>=0);
- let ton='';
- if(mk.length){const m=mk[0];ton=`<div class="toner"><i style="width:${Math.max(3,m.level)}%;background:${m.level<=15?'var(--red)':'var(--navy)'}"></i></div><div class="tiny" style="margin-top:3px">טונר: ${m.level}%</div>`}
- c.innerHTML=`<div class="pr"><div class="pic">${ic('printer')}</div><div class="grow"><b class="ell" style="display:block">${esc(p.name)}</b><div class="muted"><span class="dot ${st.cls}"></span>${esc(st.txt)}</div>${ton}</div>${ic('left','sm')}</div>`;
+ c.innerHTML=`<span class="dot ${st.cls}"></span><span class="grow"><b class="ell">${esc(p.name)}</b><small class="ell">${esc(st.txt)}${mk.length?' · טונר '+mk[0].level+'%':''}</small></span>${ic('down','sm')}`;
+}
+/* שורת הסיכום והכלים שמתחת לתצוגה */
+function renderTools(){
+ const q=$('quick');if(!q)return;
+ const s=S.set,pp=PAPERS.find(x=>x[0]===s.paper),paper=pp&&s.paper!=='custom'?pp[1]:`${s.paperW}×${s.paperH}`;
+ const parts=[s.copies>1?s.copies+' עותקים':'עותק אחד',paper,s.color&&(!S.caps||S.caps.color)?'צבע':'שחור-לבן'];
+ if(s.nup>1)parts.push(s.nup+' בדף');
+ if(s.duplex!=='none')parts.push('דו-צדדי');
+ if(s.darkness<0)parts.push('חיסכון');
+ q.innerHTML=parts.map(x=>`<b>${esc(x)}</b>`).join('<span>·</span>')+ic('down');
+ if(S.doc){const n=S.doc.pages.length,f=fileCount();
+  $('tl-files').textContent=f>1?f+' קבצים':'קבצים';
+  $('tl-pages').textContent=S.sel.length===n?(n+' עמודים'):(S.sel.length+' מתוך '+n);}
 }
 function selectPrinter(p,quiet){
  S.cur=p;LS.set('cur',p);S.info=null;S.caps=null;S.status='unknown';
@@ -883,6 +941,7 @@ function testPage(){if(!S.cur)return;openJob('דף ניסיון');Native.testPag
 
 /* ---------- הדפסה ---------- */
 function updateDock(){
+ renderTools();
  const b=$('printBtn');if(!b)return;
  const sh=S.sheets,paper=S.paper;
  let sum='';
@@ -1006,13 +1065,20 @@ function saveDefaults(){const d=Object.assign({},S.set);delete d.copies;LS.set('
 function resetDefaults(){LS.set('defaults',{});S.set=Object.assign({},DEF);renderSettings();changed();toast('ההגדרות אופסו')}
 
 /* ---------- לשוניות וחזרה ---------- */
-function tab(t){
- document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==='t-'+t));
- document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
- $('dock').style.display=t==='print'&&S.doc?'':'none';
- S.tab=t;window.scrollTo(0,0);updateBack();
- if(t==='printers'){renderPlist();renderInfo();if(!S.printers.length&&!S.searching)discover(false)}
+function panel(id){
+ document.querySelectorAll('.panel').forEach(p=>p.classList.toggle('on',p.id==='p-'+id));
+ const tall=$('p-'+id).classList.contains('tall');
+ document.body.classList.add('panel-open');document.body.classList.toggle('panel-half',!tall);document.body.classList.toggle('panel-tall',tall);
+ S.panel=id;$('p-'+id).querySelector('.pbody').scrollTop=0;
+ if(id==='printers'){renderPlist();renderInfo();if(!S.printers.length&&!S.searching)discover(false)}
 }
+function closePanel(){
+ if(!S.panel)return;
+ document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+ document.body.classList.remove('panel-open','panel-half','panel-tall');S.panel=null;
+}
+/* תאימות: "לשוניות" הישנות נפתחות עכשיו כחלוניות */
+function tab(t){if(t==='print')closePanel();else panel(t)}
 
 /* ---------- הודעות מהצד הנייטיבי ---------- */
 const App={
@@ -1094,14 +1160,14 @@ const App={
     if(!S.searching&&!S.autoRetry){S.autoRetry=true;discover(false)}
     break;
    case 'job':jobUpdate(d);break;
-   case 'update':S.updAvail=true;$('updBtn').innerHTML=ic('refresh')+'<span class="badge"></span>';snack('יש גרסה חדשה לאפליקציה','עדכן',()=>{updOpen();updGo()},12000);break;
+   case 'update':S.updAvail=true;$('updBtn').style.display='';$('updBtn').innerHTML=ic('refresh')+'<span class="badge"></span>';snack('יש גרסה חדשה לאפליקציה','עדכן',()=>{updOpen();updGo()},12000);break;
    case 'updateMsg':$('updMsg').textContent=d.msg;if($('updState'))$('updState').textContent=d.msg;else toast(d.msg);break;
   }
  },
  back(){
   if(BK.open){bookClose();return true}
   if($('ov').classList.contains('on')){if(S.ovClosable)closeOv();return true}
-  if(S.tab&&S.tab!=='print'){tab('print');return true}
+  if(S.panel){closePanel();return true}
   if(S.doc){clearAll();return true}
   return false;
  }
@@ -1110,10 +1176,10 @@ window.App=App;
 
 /* ---------- התחלה ---------- */
 (function init(){
- fillIcons();initPinch();initSticky();
+ fillIcons();initPinch();
  syncNative();
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
- $('ver').textContent=Native.version();$('hver').textContent='גרסה '+Native.version().split(' ')[0];
+ $('ver').textContent=Native.version();
  $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');
  initFileDrag();
  $('bkX').innerHTML=ic('x');$('bkPrev').innerHTML=ic('right');$('bkNext').innerHTML=ic('left');
