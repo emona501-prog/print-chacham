@@ -314,7 +314,7 @@ body.panel-mini #top{display:none}
 </div>
 
 <div id="pback" onclick="closePanel()"></div>
-<div class="panel mini" id="p-rot"><div class="phead"><i class="grab"></i><b>סיבוב וגודל</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody" id="rotBody"></div></div>
+<div class="panel mini" id="p-rot"><div class="phead"><i class="grab"></i><b>הזזה, סיבוב וגודל</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody" id="rotBody"></div></div>
 <div class="panel" id="p-files"><div class="phead"><i class="grab"></i><b>קבצים</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody"><div id="fileCard"></div></div></div>
 <div class="panel" id="p-pages"><div class="phead"><i class="grab"></i><b>עמודים להדפסה</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
       <div class="row"><div class="grow muted" id="selCount"></div></div>
@@ -358,6 +358,7 @@ body.panel-mini #top{display:none}
         <div class="tog" style="margin-top:8px"><span>כמות אחרת<br><span class="tiny">כל מספר, למשל 8, 10 או 12</span></span>
           <div class="step"><button onclick="nupStep(1)">+</button><input id="nupN" type="number" inputmode="numeric" min="1" max="100" onchange="nupStep(0)"><button onclick="nupStep(-1)">−</button></div>
         </div>
+        <button class="chip" id="allOne" style="margin:6px 0 2px" onclick="allOnOne()">כל העמודים בדף אחד</button>
         <div class="tog"><span>הכפלה<br><span class="tiny">אותו עמוד חוזר וממלא את כל הדף, לפי הכמות שנבחרה</span></span><button class="sw" id="sw-repeat" onclick="toggleRepeat()"></button></div>
         <div id="nupMore" style="display:none">
           <div class="tog" id="rtlRow"><span>סדר מימין לשמאל</span><button class="sw" id="sw-rtl" onclick="sw('rtl')"></button></div>
@@ -796,7 +797,7 @@ function sadarDetect(d){
  toast('זוהו קבצי קונטרס (צד A וצד B) – ההגדרות נקבעו אוטומטית. כדאי לבדוק ב"דפדוף בקונטרס"',5000);
 }
 /* ---------- סיבוב וגודל: לכל העותקים יחד, או לכל עותק בנפרד ---------- */
-function cellsPayload(){const c=S.set.cells||{},ks=Object.keys(c).map(Number);if(S.set.linkAll!==false||!ks.length)return [];const n=Math.max(...ks)+1,a=[];for(let i=0;i<n;i++)a.push({r:(c[i]&&c[i].r)||0,p:(c[i]&&c[i].p)||100});return a}
+function cellsPayload(){const c=S.set.cells||{},ks=Object.keys(c).map(Number);if(S.set.linkAll!==false||!ks.length)return [];const n=Math.max(...ks)+1,a=[];for(let i=0;i<n;i++)a.push({r:(c[i]&&c[i].r)||0,p:(c[i]&&c[i].p)||100,x:(c[i]&&c[i].x)||0,y:(c[i]&&c[i].y)||0});return a}
 function cellCount(){return (S.cells||[]).length}
 function perCell(){return S.set.linkAll===false&&cellCount()>1}
 function curCell(){if(!perCell())return null;if(S.cellSel==null||S.cellSel>=cellCount())S.cellSel=0;const c=S.set.cells||(S.set.cells={});return c[S.cellSel]||(c[S.cellSel]={r:0,p:100})}
@@ -805,7 +806,10 @@ function getRot(){const c=curCell();return c?c.r:(S.set.rot||0)}
 function setRot(v,soft){v=normDeg(v);const c=curCell();if(c)c.r=v;else S.set.rot=v;if(!soft)renderRot();changed()}
 function rotBy(d){setRot(getRot()+d)}
 function cellPctBy(d){const c=curCell();if(!c)return;c.p=Math.max(10,Math.min(400,Math.round((c.p||100)+d)));renderRot();changed()}
-function rotReset(){const c=curCell();if(c){c.r=0;c.p=100}else S.set.rot=0;renderRot();changed()}
+function rotReset(){const c=curCell();if(c){c.r=0;c.p=100;c.x=0;c.y=0}else{S.set.rot=0;S.set.offX=0;S.set.offY=0}renderRot();changed()}
+/* מיקום המשבצת בפועל (כולל הזזה) – 0..1 מתוך הדף */
+function cellBox(k){const c=(S.cells||[])[k];if(!c)return null;const o=perCell()?((S.set.cells||{})[k]||{}):{};return [c[0]+(S.set.offX||0)+(o.x||0),c[1]+(S.set.offY||0)+(o.y||0),c[2],c[3]]}
+function allOnOne(){const n=Math.min(100,S.sel.length);if(n<2){toast('צריך לפחות שני עמודים');return}S.set.nup=n;S.set.repeat=false;S.sheet=0;S.set.cells={};S.set.offX=S.set.offY=0;renderSettings();changed();toast(n+' עמודים בדף אחד. ב"סיבוב" אפשר להזיז ולסדר כל אחד')}
 function toggleLink(){S.set.linkAll=S.set.linkAll===false;if(S.set.linkAll!==false){S.cellSel=null}else{S.cellSel=0;toast('געו בעותק שבדף כדי לבחור אותו')}renderRot();hiCell();changed()}
 function renderRot(){
  const b=$('rotBody');if(!b)return;const pc=perCell(),c=curCell(),many=cellCount()>1;
@@ -821,7 +825,8 @@ function renderRot(){
    ${many?`<button class="rbtn wide ${pc?'':'on'}" onclick="toggleLink()">${ic('link','sm')}${pc?'כל עותק בנפרד':'כל העותקים יחד'}</button>`:''}
    <button class="rbtn" onclick="rotReset()">איפוס</button>
   </div>
-  ${pc?`<div class="rrow"><span class="tiny" style="flex:1">עותק ${S.cellSel+1} מתוך ${cellCount()} · געו בעותק אחר כדי לעבור אליו</span><button class="rbtn" onclick="cellPctBy(-5)">−</button><b style="min-width:48px;text-align:center">${c.p||100}%</b><button class="rbtn" onclick="cellPctBy(5)">+</button></div>`:''}`;
+  ${pc?'':`<div class="tiny" style="margin-top:8px;text-align:center">גרירה באצבע אחת מזיזה את התוכן בדף · צביטה משנה גודל</div>`}
+  ${pc?`<div class="rrow"><span class="tiny" style="flex:1">עותק ${S.cellSel+1} מתוך ${cellCount()} · גוררים באצבע כדי להזיז</span><button class="rbtn" onclick="cellPctBy(-5)">−</button><b style="min-width:48px;text-align:center">${c.p||100}%</b><button class="rbtn" onclick="cellPctBy(5)">+</button></div>`:''}`;
  hiCell();
 }
 /* המלבן שבו התמונה מוצגת בפועל בתוך אזור התצוגה */
@@ -830,15 +835,38 @@ function hiCell(){
  const h=$('cellHi');if(!h)return;
  if(S.panel!=='rot'||!perCell()||!S.cells||!S.cells[S.cellSel]){h.style.display='none';return}
  const b=imgBox();if(!b){h.style.display='none';return}
- const p=h.parentElement.getBoundingClientRect(),c=S.cells[S.cellSel];
+ const p=h.parentElement.getBoundingClientRect(),c=cellBox(S.cellSel);
  h.style.cssText=`display:block;left:${b.x-p.left+c[0]*b.w}px;top:${b.y-p.top+c[1]*b.h}px;width:${c[2]*b.w}px;height:${c[3]*b.h}px`;
+}
+function cellAt(x,y){for(let k=(S.cells||[]).length-1;k>=0;k--){const c=cellBox(k);if(x>=c[0]&&x<=c[0]+c[2]&&y>=c[1]&&y<=c[1]+c[3])return k}return -1}
+/* גרירה באצבע אחת: מזיזה את העותק (או את כל התוכן) למקום אחר בדף */
+function initDrag(){
+ const st=$('pvStage');let g=null,last=0;
+ st.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1||S.panel!=='rot'||!S.doc){g=null;return}
+  const b=imgBox();if(!b)return;const t=e.touches[0];
+  if(perCell()){const k=cellAt((t.clientX-b.x)/b.w,(t.clientY-b.y)/b.h);if(k<0)return;if(k!==S.cellSel){S.cellSel=k;renderRot()}}
+  const c=curCell();
+  g={x:t.clientX,y:t.clientY,b,ox:c?(c.x||0):(S.set.offX||0),oy:c?(c.y||0):(S.set.offY||0),moved:false};
+ },{passive:true});
+ st.addEventListener('touchmove',e=>{
+  if(!g||e.touches.length!==1){g=null;return}
+  const t=e.touches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;
+  if(!g.moved&&Math.hypot(dx,dy)<6)return;g.moved=true;e.preventDefault();
+  const nx=Math.max(-1,Math.min(1,g.ox+dx/g.b.w)),ny=Math.max(-1,Math.min(1,g.oy+dy/g.b.h)),c=curCell();
+  if(c){c.x=nx;c.y=ny}else{S.set.offX=nx;S.set.offY=ny}
+  hiCell();
+  const now=Date.now();if(now-last>110){last=now;clearTimeout(pvTimer);preview()}
+ },{passive:false});
+ const end=()=>{if(g&&g.moved)changed();g=null};
+ st.addEventListener('touchend',end);st.addEventListener('touchcancel',end);
 }
 function initCellTap(){
  $('pvStage').addEventListener('click',e=>{
   if(S.panel!=='rot'||!perCell())return;const b=imgBox();if(!b)return;
   const x=(e.clientX-b.x)/b.w,y=(e.clientY-b.y)/b.h;
-  const k=(S.cells||[]).findIndex(c=>x>=c[0]&&x<=c[0]+c[2]&&y>=c[1]&&y<=c[1]+c[3]);
-  if(k>=0){S.cellSel=k;renderRot()}
+  const k=cellAt(x,y);
+  if(k>=0&&k!==S.cellSel){S.cellSel=k;renderRot()}
  });
 }
 function payload(extra){
@@ -847,7 +875,7 @@ function payload(extra){
   pages:S.sel.slice(),paperW:s.paperW,paperH:s.paperH,paperName:s.paper==='custom'?'':s.paper,mediaType:s.mediaType||'',
   orientation:s.orientation,nup:s.nup,repeat:!!s.repeat&&s.nup>1,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
   copies:s.copies,collate:s.collate,color:!!s.color&&(!S.caps||S.caps.color),darkness:s.darkness,quality:s.quality,
-  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,rot:s.rot||0,cells:cellsPayload(),fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
+  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,rot:s.rot||0,offX:s.offX||0,offY:s.offY||0,cells:cellsPayload(),fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }
 let pvTimer=0;
 function changed(){LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}
@@ -1192,7 +1220,7 @@ const App={
      d.pages.forEach((p,i)=>{const k=cnt[p.src]=(cnt[p.src]||0);cnt[p.src]++;const old=order[p.src];if(local[old]&&local[old].has(k))S.sel.push(i)});
      toast('סדר הקבצים עודכן');
     }
-    else{S.sel=d.pages.map((_,i)=>i);S.set.rot=0;S.set.cells={};S.cellSel=null}
+    else{S.sel=d.pages.map((_,i)=>i);S.set.rot=0;S.set.offX=S.set.offY=0;S.set.cells={};S.cellSel=null}
     S.pendingReorder=null;
     closeOv();
     sadarDetect(d);}
@@ -1277,7 +1305,7 @@ window.App=App;
  fillIcons();initPinch();
  syncNative();
  const last=LS.get('last',null);if(last){Object.assign(S.set,last);S.set.copies=1}
- S.set.rot=0;S.set.cells={};S.set.linkAll=true;S.rotFree=false;initCellTap();
+ S.set.rot=0;S.set.cells={};S.set.linkAll=true;S.set.offX=S.set.offY=0;S.rotFree=false;initCellTap();initDrag();
  $('ver').textContent=Native.version();
  $('backBtn').innerHTML=ic('right');$('updBtn').innerHTML=ic('refresh');
  initFileDrag();

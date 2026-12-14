@@ -19,6 +19,7 @@ final class Layout {
     static final class Cell {
         int page;
         int k;      // מספר המשבצת בדף
+        float lw, lh; // מידות הדף כפי שהוא מוצג ישר
         RectF rect;
     }
 
@@ -257,7 +258,8 @@ final class Layout {
         m.postTranslate(-p.w / 2f, -p.h / 2f);
         m.postScale(sc, sc);
         if (rot != 0) m.postRotate(rot);
-        m.postTranslate(c.rect.centerX(), c.rect.centerY());
+        float dx = s.offX + (c.k < s.cellX.length ? s.cellX[c.k] : 0), dy = s.offY + (c.k < s.cellY.length ? s.cellY[c.k] : 0);
+        m.postTranslate(c.rect.centerX() + dx * c.lw, c.rect.centerY() + dy * c.lh);
         return m;
     }
 
@@ -272,12 +274,16 @@ final class Layout {
         for (int ci = 0; ci < sh.cells.size(); ci++) {
             Cell c = sh.cells.get(ci);
             c.k = ci;
+            c.lw = sh.landscape ? hp : wp;
+            c.lh = sh.landscape ? wp : hp;
             Matrix m = cellMatrix(c);
             m.postConcat(sm);
             RectF r = new RectF(c.rect);
             sm.mapRect(r);
             Rect clip = new Rect((int) Math.floor(r.left), (int) Math.floor(r.top), (int) Math.ceil(r.right), (int) Math.ceil(r.bottom));
-            if (!clip.intersect(bounds)) continue;
+            // עריכה חופשית (הזזה / סיבוב / גודל לכל עותק): התוכן לא נחתך בגבול המשבצת, ואפשר לשים עותק על עותק
+            if (s.rot != 0 || s.offX != 0 || s.offY != 0 || s.cellRot.length > 0) clip = new Rect(bounds);
+            else if (!clip.intersect(bounds)) continue;
             try {
                 doc.draw(c.page, band, cv, m, clip, forPrint);
             } catch (Exception ignored) {}

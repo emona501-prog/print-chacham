@@ -15,6 +15,8 @@ final class Settings {
     boolean frontBack = false;          // קובץ א' מקדימה, קובץ ב' מאחור
     boolean fbSwap = false;             // החלפה: השני מקדימה
     float rot = 0;                      // סיבוב התוכן במעלות (עם כיוון השעון)
+    float offX = 0, offY = 0;           // הזזת התוכן, כחלק מרוחב/גובה הדף
+    float[] cellX = new float[0], cellY = new float[0];
     float[] cellRot = new float[0];     // סיבוב נוסף לכל משבצת בדף
     float[] cellPct = new float[0];     // גודל יחסי לכל משבצת (100 = רגיל)
     boolean fbBackRev = false;          // עמודי הקובץ האחורי בסדר הפוך             // הכפלה: אותו עמוד ממלא את כל הדף
@@ -63,13 +65,19 @@ final class Settings {
             s.fbSwap = o.optBoolean("fbSwap", false);
             s.fbBackRev = o.optBoolean("fbBackRev", false);
             s.rot = (float) o.optDouble("rot", 0);
+            s.offX = (float) o.optDouble("offX", 0);
+            s.offY = (float) o.optDouble("offY", 0);
             org.json.JSONArray ca = o.optJSONArray("cells");
             if (ca != null) {
+                s.cellX = new float[ca.length()];
+                s.cellY = new float[ca.length()];
                 s.cellRot = new float[ca.length()];
                 s.cellPct = new float[ca.length()];
                 for (int i = 0; i < ca.length(); i++) {
                     JSONObject c = ca.optJSONObject(i);
                     s.cellRot[i] = c == null ? 0 : (float) c.optDouble("r", 0);
+                    s.cellX[i] = c == null ? 0 : (float) c.optDouble("x", 0);
+                    s.cellY[i] = c == null ? 0 : (float) c.optDouble("y", 0);
                     s.cellPct[i] = c == null ? 100 : (float) Math.max(5, Math.min(600, c.optDouble("p", 100)));
                 }
             }
