@@ -247,6 +247,9 @@ body.panel-tall #pback{background:rgba(14,22,40,.4)}
 body.panel-mini #app{padding-bottom:212px}
 body.panel-mini #top{display:none}
 .panel.mini{height:212px}
+.pthumb{width:42px;height:54px;border-radius:7px;background:#F1F3F7;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;flex:none;color:var(--navy)}
+.pthumb img{width:100%;height:100%;object-fit:contain;background:#fff}
+#p-projects .fi{cursor:pointer}
 .rrow{display:flex;align-items:center;gap:6px;margin-top:6px}
 .rbtn{height:40px;min-width:40px;border-radius:12px;background:#F1F3F7;color:var(--ink);display:grid;place-items:center;padding:0 9px;font-weight:700;font-size:13.5px;flex:none}
 .rbtn.on{background:var(--navy);color:#fff}
@@ -422,7 +425,11 @@ body.panel-mini #top{display:none}
 
   <div class="card" id="infoCard" style="display:none"></div>
 </div></div>
+<div class="panel tall" id="p-projects"><div class="phead"><i class="grab"></i><b>הפרויקטים שלי</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody" id="projBody"></div></div>
 <div class="panel tall" id="p-more"><div class="phead"><i class="grab"></i><b>עוד</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody">
+  <div class="card">
+    <button class="btn sec block" onclick="panel('projects')">הפרויקטים שלי – לא הושלמו וארכיון</button>
+  </div>
   <div class="card">
     <h3><span id="i-star"></span>ברירות מחדל</h3>
     <div class="muted">שמירת ההגדרות הנוכחיות (נייר, צבע, כהות, עמודים בדף וכו') כך שייבחרו אוטומטית בכל פעם.</div>
@@ -797,7 +804,7 @@ function sadarDetect(d){
  toast('זוהו קבצי קונטרס (צד A וצד B) – ההגדרות נקבעו אוטומטית. כדאי לבדוק ב"דפדוף בקונטרס"',5000);
 }
 /* ---------- סיבוב וגודל: לכל העותקים יחד, או לכל עותק בנפרד ---------- */
-function cellsPayload(){const c=S.set.cells||{},ks=Object.keys(c).map(Number);if(S.set.linkAll!==false||!ks.length)return [];const n=Math.max(...ks)+1,a=[];for(let i=0;i<n;i++)a.push({r:(c[i]&&c[i].r)||0,p:(c[i]&&c[i].p)||100,x:(c[i]&&c[i].x)||0,y:(c[i]&&c[i].y)||0});return a}
+function cellsPayload(){const c=S.set.cells||{},ks=Object.keys(c).map(Number);if(S.set.linkAll!==false||!ks.length)return [];const n=Math.max(...ks)+1,a=[];for(let i=0;i<n;i++)a.push({r:(c[i]&&c[i].r)||0,p:(c[i]&&c[i].p)||100,x:(c[i]&&c[i].x)||0,y:(c[i]&&c[i].y)||0,z:(c[i]&&c[i].z)||0});return a}
 function cellCount(){return (S.cells||[]).length}
 function perCell(){return S.set.linkAll===false&&cellCount()>1}
 function curCell(){if(!perCell())return null;if(S.cellSel==null||S.cellSel>=cellCount())S.cellSel=0;const c=S.set.cells||(S.set.cells={});return c[S.cellSel]||(c[S.cellSel]={r:0,p:100})}
@@ -806,7 +813,7 @@ function getRot(){const c=curCell();return c?c.r:(S.set.rot||0)}
 function setRot(v,soft){v=normDeg(v);const c=curCell();if(c)c.r=v;else S.set.rot=v;if(!soft)renderRot();changed()}
 function rotBy(d){setRot(getRot()+d)}
 function cellPctBy(d){const c=curCell();if(!c)return;c.p=Math.max(10,Math.min(400,Math.round((c.p||100)+d)));renderRot();changed()}
-function rotReset(){const c=curCell();if(c){c.r=0;c.p=100;c.x=0;c.y=0}else{S.set.rot=0;S.set.offX=0;S.set.offY=0}renderRot();changed()}
+function rotReset(){const c=curCell();if(c){c.r=0;c.p=100;c.x=0;c.y=0;c.z=0}else{S.set.rot=0;S.set.offX=0;S.set.offY=0}renderRot();changed()}
 /* מיקום המשבצת בפועל (כולל הזזה) – 0..1 מתוך הדף */
 function cellBox(k){const c=(S.cells||[])[k];if(!c)return null;const o=perCell()?((S.set.cells||{})[k]||{}):{};return [c[0]+(S.set.offX||0)+(o.x||0),c[1]+(S.set.offY||0)+(o.y||0),c[2],c[3]]}
 function allOnOne(){const n=Math.min(100,S.sel.length);if(n<2){toast('צריך לפחות שני עמודים');return}S.set.nup=n;S.set.repeat=false;S.sheet=0;S.set.cells={};S.set.offX=S.set.offY=0;renderSettings();changed();toast(n+' עמודים בדף אחד. ב"סיבוב" אפשר להזיז ולסדר כל אחד')}
@@ -826,7 +833,7 @@ function renderRot(){
    <button class="rbtn" onclick="rotReset()">איפוס</button>
   </div>
   ${pc?'':`<div class="tiny" style="margin-top:8px;text-align:center">גרירה באצבע אחת מזיזה את התוכן בדף · צביטה משנה גודל</div>`}
-  ${pc?`<div class="rrow"><span class="tiny" style="flex:1">עותק ${S.cellSel+1} מתוך ${cellCount()} · גוררים באצבע כדי להזיז</span><button class="rbtn" onclick="cellPctBy(-5)">−</button><b style="min-width:48px;text-align:center">${c.p||100}%</b><button class="rbtn" onclick="cellPctBy(5)">+</button></div>`:''}`;
+  ${pc?`<div class="rrow"><span class="tiny" style="flex:1">עותק ${S.cellSel+1}/${cellCount()} · גוררים להזזה</span><button class="rbtn" onclick="cellLayer(1)">קדימה</button><button class="rbtn" onclick="cellLayer(-1)">אחורה</button><button class="rbtn" onclick="cellPctBy(-5)">−</button><b style="min-width:48px;text-align:center">${c.p||100}%</b><button class="rbtn" onclick="cellPctBy(5)">+</button></div>`:''}`;
  hiCell();
 }
 /* המלבן שבו התמונה מוצגת בפועל בתוך אזור התצוגה */
@@ -838,7 +845,9 @@ function hiCell(){
  const p=h.parentElement.getBoundingClientRect(),c=cellBox(S.cellSel);
  h.style.cssText=`display:block;left:${b.x-p.left+c[0]*b.w}px;top:${b.y-p.top+c[1]*b.h}px;width:${c[2]*b.w}px;height:${c[3]*b.h}px`;
 }
-function cellAt(x,y){for(let k=(S.cells||[]).length-1;k>=0;k--){const c=cellBox(k);if(x>=c[0]&&x<=c[0]+c[2]&&y>=c[1]&&y<=c[1]+c[3])return k}return -1}
+function cellZ(k){const o=(S.set.cells||{})[k];return (o&&o.z)||0}
+function cellLayer(d){const c=curCell();if(!c)return;const zs=[...Array(cellCount()).keys()].filter(k=>k!==S.cellSel).map(cellZ);c.z=d>0?Math.max(0,...zs)+1:Math.min(0,...zs)-1;changed();toast(d>0?'הועבר קדימה':'הועבר אחורה')}
+function cellAt(x,y){const ks=[...Array((S.cells||[]).length).keys()].sort((a,b)=>cellZ(b)-cellZ(a)||b-a);for(const k of ks){const c=cellBox(k);if(x>=c[0]&&x<=c[0]+c[2]&&y>=c[1]&&y<=c[1]+c[3])return k}return -1}
 /* גרירה באצבע אחת: מזיזה את העותק (או את כל התוכן) למקום אחר בדף */
 function initDrag(){
  const st=$('pvStage');let g=null,last=0;
@@ -869,6 +878,39 @@ function initCellTap(){
   if(k>=0&&k!==S.cellSel){S.cellSel=k;renderRot()}
  });
 }
+/* ---------- פרויקטים: עבודה שלא הודפסה נשמרת; מה שהודפס נשמר שבוע בארכיון ---------- */
+let projTimer=0;
+function projSaveSoon(){if(!S.doc||!S.projId)return;clearTimeout(projTimer);projTimer=setTimeout(projSave,1500)}
+function projSave(){
+ if(!S.doc||!S.projId||!Native.saveProject)return;
+ if(S.projState==='printed'&&LS.get('noArchive',false))return;
+ const set=Object.assign({},S.set);
+ Native.saveProject(S.projId,JSON.stringify({name:S.doc.name,pages:S.doc.pages.length,nfiles:fileCount(),state:S.projState||'draft',printedAt:S.projPrintedAt||0,created:S.projCreated||Date.now(),updated:Date.now(),set,sel:S.sel.slice(),thumb:S.thumbs[S.sel.length?S.sel[0]:0]||''}));
+}
+function projPrinted(){
+ S.projState='printed';S.projPrintedAt=Date.now();clearTimeout(projTimer);
+ if(LS.get('noArchive',false)){if(S.projId&&Native.deleteProject)Native.deleteProject(S.projId)}
+ else projSave();
+}
+function projList(){try{return JSON.parse(Native.listProjects?Native.listProjects():'[]')}catch(e){return []}}
+function projAgo(t){const d=Math.floor((Date.now()-t)/86400000);if(d<=0){const h=Math.floor((Date.now()-t)/3600000);return h<=0?'עכשיו':'לפני '+(h===1?'שעה':h+' שעות')}return d===1?'אתמול':'לפני '+d+' ימים'}
+function projRow(p){
+ const left=p.state==='printed'?Math.max(0,7-Math.floor((Date.now()-(p.printedAt||0))/86400000)):0;
+ return `<div class="fi" onclick="projOpen('${p.id}')"><div class="pthumb">${p.thumb?`<img src="${p.thumb}" alt="">`:ic('file','sm')}</div><div class="grow"><b class="ell" style="display:block;font-size:15px">${esc(p.name||'מסמך')}</b><span class="tiny">${p.pages||0} עמודים · ${projAgo(p.state==='printed'?(p.printedAt||p.updated):p.updated||p.created)}${p.state==='printed'?` · יימחק בעוד ${left<=1?'יום':left+' ימים'}`:''}</span></div><button class="xbtn" onclick="event.stopPropagation();projDel('${p.id}')" aria-label="מחיקה">${ic('x','sm')}</button></div>`;
+}
+function renderProjects(){
+ const all=projList().sort((a,b)=>(b.updated||0)-(a.updated||0)),cur=S.doc?S.projId:null;
+ const dr=all.filter(p=>p.state!=='printed'&&p.id!==cur),ar=all.filter(p=>p.state==='printed'&&p.id!==cur),na=LS.get('noArchive',false);
+ $('projBody').innerHTML=`<div class="card"><h3>לא הושלמו</h3>${dr.length?`<div class="files">${dr.map(projRow).join('')}</div>`:'<div class="muted">אין עבודות שמחכות. כל קובץ שנפתח ולא הודפס יישמר כאן לבד.</div>'}</div>
+  <div class="card"><h3>ארכיון הדפסות</h3>${na?'<div class="muted">שמירה בארכיון כבויה.</div>':ar.length?`<div class="files">${ar.map(projRow).join('')}</div>`:'<div class="muted">מה שמודפס נשמר כאן שבוע, ואז נמחק לבד.</div>'}
+   <div class="tog" style="margin-top:10px"><span>לשמור הדפסות בארכיון<br><span class="tiny">שבוע אחד, ואז מחיקה אוטומטית</span></span><button class="sw ${na?'':'on'}" onclick="LS.set('noArchive',!LS.get('noArchive',false));renderProjects()"></button></div>
+   ${ar.length?`<button class="more" style="color:var(--red)" onclick="projClearArchive()">מחיקת כל הארכיון</button>`:''}</div>`;
+}
+function projOpen(id){closePanel();Native.openProject(id)}
+function projDel(id){Native.deleteProject(id);setTimeout(()=>{renderProjects();projHint()},250)}
+function projClearArchive(){projList().filter(p=>p.state==='printed').forEach(p=>Native.deleteProject(p.id));setTimeout(()=>{renderProjects();projHint()},300)}
+/* קישור שקט במסך הפתיחה */
+function projHint(){const e=$('projHint');if(!e)return;const n=projList().filter(p=>p.state!=='printed').length,a=projList().length;e.style.display=a?'':'none';e.textContent=n?`${n===1?'עבודה אחת שלא הושלמה':n+' עבודות שלא הושלמו'}`:'הפרויקטים שלי'}
 function payload(extra){
  const s=S.set;
  return JSON.stringify(Object.assign({
@@ -878,7 +920,7 @@ function payload(extra){
   duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,fbSwap:!!s.fbSwap,rot:s.rot||0,offX:s.offX||0,offY:s.offY||0,cells:cellsPayload(),fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }
 let pvTimer=0;
-function changed(){LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}
+function changed(){projSaveSoon();LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}
 function preview(){
  if(!S.doc)return;
  if(!S.sel.length){$('pvStage').innerHTML='<span class="muted">לא נבחרו עמודים</span>';$('pvInfo').textContent='';S.sheets=0;updateDock();return}
@@ -895,7 +937,9 @@ function renderFile(){
   f.innerHTML='';
   $('fileEmpty').innerHTML=`<div class="big">${ic('upload','lg')}</div><h2>מה מדפיסים?</h2><div class="muted">PDF, תמונות או טקסט</div>
    <div class="two"><button class="btn" onclick="pick(false)">${ic('file','sm')}בחירת קובץ</button><button class="btn sec" onclick="textOpen()">${ic('text','sm')}כתיבת טקסט</button></div>
-   <div class="tiny" style="margin-top:16px">או מכל אפליקציה: "שיתוף" ← הדפסה חכמה</div>`;
+   <div class="tiny" style="margin-top:16px">או מכל אפליקציה: "שיתוף" ← הדפסה חכמה</div>
+   <button class="more" id="projHint" style="display:none;margin-top:10px" onclick="panel('projects')"></button>`;
+  setTimeout(projHint,300);
   document.body.classList.remove('has-doc');if(S.panel&&S.panel!=='printers'&&S.panel!=='more')closePanel();renderTools();return;
  }
  const n=S.doc.pages.length, groups=[];
@@ -1151,6 +1195,7 @@ function jobUpdate(j){
  if(j.stage==='done'){
   S.ovClosable=true;
   if(S.manual&&S.manual.side===1){manualStep();return}
+  if(S.doc&&S.job&&!S.job.local&&S.job.title!=='דף ניסיון')projPrinted();
   $('ovBody').innerHTML=`<div class="bigic ok">${ic('check','lg')}</div><h2 class="center">${S.manual?'שני הצדדים הודפסו':'ההדפסה הסתיימה'}</h2><div class="center muted">${esc(j.msg||'')}</div><button class="btn block" style="margin-top:18px" onclick="closeOv()">סגור</button>`;
   S.manual=null;Native.info(S.cur.uri);
  } else if(j.stage==='error'||j.stage==='cancelled'){
@@ -1194,6 +1239,7 @@ function panel(id){
  const mini=$('p-'+id).classList.contains('mini');
  document.body.classList.add('panel-open');document.body.classList.toggle('panel-half',!tall&&!mini);document.body.classList.toggle('panel-tall',tall);document.body.classList.toggle('panel-mini',mini);
  if(id==='rot')renderRot();
+ if(id==='projects')renderProjects();
  S.panel=id;$('p-'+id).querySelector('.pbody').scrollTop=0;
  if(id==='printers'){renderPlist();renderInfo();if(!S.printers.length&&!S.searching)discover(false)}
 }
@@ -1223,7 +1269,17 @@ const App={
     else{S.sel=d.pages.map((_,i)=>i);S.set.rot=0;S.set.offX=S.set.offY=0;S.set.cells={};S.cellSel=null}
     S.pendingReorder=null;
     closeOv();
-    sadarDetect(d);}
+    if(d.project){
+     // פרויקט שמור: מחזירים את ההגדרות והעמודים שנבחרו
+     const m=d.project;S.projId=m.id;S.projState=m.state||'draft';S.projPrintedAt=m.printedAt||0;S.projCreated=m.created||Date.now();
+     Object.assign(S.set,m.set||{});S.set.copies=(m.set&&m.set.copies)||1;
+     S.sel=(m.sel||[]).filter(i=>i>=0&&i<d.pages.length);if(!S.sel.length)S.sel=d.pages.map((_,i)=>i);
+     S.sadarKey=(d.files||[]).map(f=>f.name).sort().join('|');
+    }else{
+     if(!d.keep||!S.projId){S.projId='p'+Date.now().toString(36);S.projState='draft';S.projPrintedAt=0;S.projCreated=Date.now()}
+     sadarDetect(d);
+    }
+    projSaveSoon();}
     renderFile();renderThumbs();renderSettings();tab('print');
     Native.thumbs(Math.round(((window.innerWidth-60)/4)*(window.devicePixelRatio||2)));
     break;

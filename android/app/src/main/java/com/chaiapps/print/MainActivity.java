@@ -179,6 +179,89 @@ public class MainActivity extends Activity {
         loadSources(next, append);
     }
 
+    // ---------- פרויקטים שמורים ----------
+    private volatile boolean keepProject = false;
+    private volatile JSONObject pendingProject = null;
+
+    private File projectsDir() {
+        File f = new File(getFilesDir(), "projects");
+        if (!f.exists()) f.mkdirs();
+        return f;
+    }
+
+    private static void deleteTree(File f) {
+        if (f == null || !f.exists()) return;
+        File[] ch = f.listFiles();
+        if (ch != null) for (File c : ch) deleteTree(c);
+        f.delete();
+    }
+
+    private static String readFile(File f) throws java.io.IOException {
+        try (InputStream in = new FileInputStream(f)) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            Doc.copy(in, bo);
+            return bo.toString("UTF-8");
+        }
+    }
+
+    /** שומר את הקבצים וההגדרות של העבודה הנוכחית בתיקיית הפרויקט. רץ ב-docExec. */
+    private void saveProjectNow(String id, String metaJson) {
+        try {
+            if (!id.matches("[A-Za-z0-9_-]{1,40}")) return;
+            List<Object> cur;
+            synchronized (sources) { cur = new ArrayList<>(sources); }
+            if (cur.isEmpty()) return;
+            File dir = new File(projectsDir(), id);
+            dir.mkdirs();
+            String base = dir.getCanonicalPath() + File.separator;
+            org.json.JSONArray files = new org.json.JSONArray();
+            java.util.Set<String> used = new java.util.HashSet<>();
+            List<Object> replaced = new ArrayList<>();
+            int n = 0;
+            for (Object o : cur) {
+                if (o instanceof String[]) {
+                    String[] t = (String[]) o;
+                    files.put(new JSONObject().put("text", t[0]).put("title", t[1]));
+                    replaced.add(o);
+                    continue;
+                }
+                Uri u = (Uri) o;
+                File in = "file".equals(u.getScheme()) && u.getPath() != null ? new File(u.getPath()) : null;
+                if (in != null && in.getCanonicalPath().startsWith(base)) {
+                    String sub = in.getParentFile().getName();
+                    used.add(sub);
+                    files.put(new JSONObject().put("dir", sub).put("name", in.getName()));
+                    replaced.add(o);
+                    continue;
+                }
+                String sub;
+                do { sub = "f" + (n++); } while (new File(dir, sub).exists());
+                File sd = new File(dir, sub);
+                sd.mkdirs();
+                String nm = Doc.displayName(getContentResolver(), u).replaceAll("[/\\\\]", "_");
+                if (nm.isEmpty()) nm = "file";
+                File out = new File(sd, nm);
+                try (InputStream is = getContentResolver().openInputStream(u); OutputStream os = new FileOutputStream(out)) {
+                    if (is == null) throw new java.io.IOException("no stream");
+                    Doc.copy(is, os);
+                }
+                used.add(sub);
+                files.put(new JSONObject().put("dir", sub).put("name", nm));
+                replaced.add(Uri.fromFile(out));
+            }
+            File[] subs = dir.listFiles();
+            if (subs != null) for (File f : subs) if (f.isDirectory() && !used.contains(f.getName())) deleteTree(f);
+            JSONObject meta = new JSONObject(metaJson);
+            meta.put("id", id);
+            meta.put("files", files);
+            File tmp = new File(dir, "meta.tmp");
+            try (OutputStream os = new FileOutputStream(tmp)) { os.write(meta.toString().getBytes("UTF-8")); }
+            tmp.renameTo(new File(dir, "meta.json"));
+            // מעכשיו העבודה נשענת על העותקים השמורים (ולא על הרשאות זמניות של אפליקציות אחרות)
+            synchronized (sources) { if (sources.size() == replaced.size()) { sources.clear(); sources.addAll(replaced); } }
+        } catch (Throwable ignored) {}
+    }
+
     private void loadSources(List<Object> next, boolean append) {
         emit("loading", "{\"append\":" + append + "}");
         docExec.submit(() -> {
@@ -230,6 +313,9 @@ public class MainActivity extends Activity {
             }
             o.put("files", files);
             o.put("append", append);
+            o.put("keep", append || keepProject);
+            keepProject = false;
+            if (pendingProject != null) { o.put("project", pendingProject); pendingProject = null; }
             emit("doc", o.toString());
         } catch (Exception ignored) {}
     }
@@ -318,6 +404,7 @@ public class MainActivity extends Activity {
             if (i < 0 || i >= next.size()) return;
             next.remove(i);
             if (next.isEmpty()) { clearDoc(); return; }
+            keepProject = true;
             loadSources(next, false);
         }
 
@@ -330,6 +417,7 @@ public class MainActivity extends Activity {
                 if (a.length() != cur.size()) return;
                 List<Object> next = new ArrayList<>();
                 for (int k = 0; k < a.length(); k++) next.add(cur.get(a.getInt(k)));
+                keepProject = true;
                 loadSources(next, false);
             } catch (Exception ignored) {}
         }
@@ -346,7 +434,65 @@ public class MainActivity extends Activity {
         public void restoreDoc() {
             List<Object> l = lastCleared;
             lastCleared = null;
-            if (l != null && !l.isEmpty()) loadSources(l, false);
+            if (l != null && !l.isEmpty()) { keepProject = true; loadSources(l, false); }
+        }
+
+        @JavascriptInterface
+        public void saveProject(String id, String meta) {
+            docExec.submit(() -> saveProjectNow(id, meta));
+        }
+
+        /** רשימת הפרויקטים. הדפסות שבארכיון יותר משבוע נמחקות כאן. */
+        @JavascriptInterface
+        public String listProjects() {
+            org.json.JSONArray out = new org.json.JSONArray();
+            try {
+                File[] dirs = projectsDir().listFiles();
+                long now = System.currentTimeMillis();
+                if (dirs != null) for (File d : dirs) {
+                    File m = new File(d, "meta.json");
+                    if (!m.exists()) { if (now - d.lastModified() > 3600_000L) deleteTree(d); continue; }
+                    try {
+                        JSONObject o = new JSONObject(readFile(m));
+                        if ("printed".equals(o.optString("state")) && now - o.optLong("printedAt", now) > 7L * 24 * 3600_000L) { deleteTree(d); continue; }
+                        org.json.JSONArray fs = o.optJSONArray("files");
+                        if (fs != null) for (int i = 0; i < fs.length(); i++) fs.getJSONObject(i).remove("text");
+                        out.put(o);
+                    } catch (Exception e) { /* קובץ פגום – מדלגים */ }
+                }
+            } catch (Throwable ignored) {}
+            return out.toString();
+        }
+
+        @JavascriptInterface
+        public void deleteProject(String id) {
+            if (!id.matches("[A-Za-z0-9_-]{1,40}")) return;
+            docExec.submit(() -> deleteTree(new File(projectsDir(), id)));
+        }
+
+        @JavascriptInterface
+        public void openProject(String id) {
+            if (!id.matches("[A-Za-z0-9_-]{1,40}")) return;
+            try {
+                File dir = new File(projectsDir(), id);
+                JSONObject meta = new JSONObject(readFile(new File(dir, "meta.json")));
+                org.json.JSONArray fs = meta.getJSONArray("files");
+                List<Object> next = new ArrayList<>();
+                for (int i = 0; i < fs.length(); i++) {
+                    JSONObject f = fs.getJSONObject(i);
+                    if (f.has("text")) next.add(new String[]{f.getString("text"), f.optString("title", "טקסט")});
+                    else {
+                        File file = new File(new File(dir, f.getString("dir")), f.getString("name"));
+                        if (file.exists()) next.add(Uri.fromFile(file));
+                    }
+                }
+                if (next.isEmpty()) { emitErr("docError", "קבצי הפרויקט לא נמצאו"); return; }
+                for (int i = 0; i < fs.length(); i++) fs.getJSONObject(i).remove("text");
+                pendingProject = meta;
+                loadSources(next, false);
+            } catch (Exception e) {
+                emitErr("docError", "לא ניתן לפתוח את הפרויקט");
+            }
         }
 
         @JavascriptInterface

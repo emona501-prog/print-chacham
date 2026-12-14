@@ -17,6 +17,7 @@ final class Settings {
     float rot = 0;                      // סיבוב התוכן במעלות (עם כיוון השעון)
     float offX = 0, offY = 0;           // הזזת התוכן, כחלק מרוחב/גובה הדף
     float[] cellX = new float[0], cellY = new float[0];
+    int[] cellZ = new int[0];           // סדר שכבות: גבוה = מלפנים
     float[] cellRot = new float[0];     // סיבוב נוסף לכל משבצת בדף
     float[] cellPct = new float[0];     // גודל יחסי לכל משבצת (100 = רגיל)
     boolean fbBackRev = false;          // עמודי הקובץ האחורי בסדר הפוך             // הכפלה: אותו עמוד ממלא את כל הדף
@@ -71,10 +72,12 @@ final class Settings {
             if (ca != null) {
                 s.cellX = new float[ca.length()];
                 s.cellY = new float[ca.length()];
+                s.cellZ = new int[ca.length()];
                 s.cellRot = new float[ca.length()];
                 s.cellPct = new float[ca.length()];
                 for (int i = 0; i < ca.length(); i++) {
                     JSONObject c = ca.optJSONObject(i);
+                    s.cellZ[i] = c == null ? 0 : c.optInt("z", 0);
                     s.cellRot[i] = c == null ? 0 : (float) c.optDouble("r", 0);
                     s.cellX[i] = c == null ? 0 : (float) c.optDouble("x", 0);
                     s.cellY[i] = c == null ? 0 : (float) c.optDouble("y", 0);

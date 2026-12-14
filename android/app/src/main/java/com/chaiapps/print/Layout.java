@@ -271,7 +271,15 @@ final class Layout {
         Canvas cv = new Canvas(band);
         Matrix sm = sheetMatrix(sh, dpi, bandTop, backMode);
         Rect bounds = new Rect(0, 0, band.getWidth(), band.getHeight());
-        for (int ci = 0; ci < sh.cells.size(); ci++) {
+        // סדר הציור לפי שכבות: מי שמלפנים מצויר אחרון
+        final int nc = sh.cells.size();
+        Integer[] order = new Integer[nc];
+        for (int i = 0; i < nc; i++) order[i] = i;
+        if (s.cellZ.length > 0)
+            java.util.Arrays.sort(order, (a, b) -> Integer.compare(a < s.cellZ.length ? s.cellZ[a] : 0, b < s.cellZ.length ? s.cellZ[b] : 0));
+        boolean free = s.rot != 0 || s.offX != 0 || s.offY != 0 || s.cellRot.length > 0;
+        for (int oi = 0; oi < nc; oi++) {
+            int ci = order[oi];
             Cell c = sh.cells.get(ci);
             c.k = ci;
             c.lw = sh.landscape ? hp : wp;
@@ -292,9 +300,18 @@ final class Layout {
                 bp.setStyle(Paint.Style.STROKE);
                 bp.setColor(0xFF555555);
                 bp.setStrokeWidth(Math.max(1f, dpi / 200f));
-                RectF br = new RectF(c.rect);
-                sm.mapRect(br);
-                cv.drawRect(br, bp);
+                if (free) {
+                    // בעריכה חופשית המסגרת צמודה לעותק עצמו – זזה, מסתובבת וגדלה איתו
+                    Doc.Page pg = doc.pages.get(c.page);
+                    android.graphics.Path path = new android.graphics.Path();
+                    path.addRect(0, 0, pg.w, pg.h, android.graphics.Path.Direction.CW);
+                    path.transform(m);
+                    cv.drawPath(path, bp);
+                } else {
+                    RectF br = new RectF(c.rect);
+                    sm.mapRect(br);
+                    cv.drawRect(br, bp);
+                }
             }
         }
     }
