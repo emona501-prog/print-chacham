@@ -328,7 +328,12 @@ final class Layout {
         float lw = sh.landscape ? hp : wp, lh = sh.landscape ? wp : hp;
         try {
             for (Cell c : sh.cells)
-                a.put(new org.json.JSONArray().put(c.rect.left / lw).put(c.rect.top / lh).put(c.rect.width() / lw).put(c.rect.height() / lh));
+            {
+                Doc.Page pg = doc.pages.get(c.page);
+                float sc = scaleOf(c);
+                a.put(new org.json.JSONArray().put(c.rect.left / lw).put(c.rect.top / lh).put(c.rect.width() / lw).put(c.rect.height() / lh)
+                        .put(pg.w * sc / lw).put(pg.h * sc / lh));
+            }
         } catch (Exception ignored) {}
         return a;
     }

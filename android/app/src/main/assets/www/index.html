@@ -807,7 +807,7 @@ function sadarDetect(d){
 function cellsPayload(){const c=S.set.cells||{},ks=Object.keys(c).map(Number);if(S.set.linkAll!==false||!ks.length)return [];const n=Math.max(...ks)+1,a=[];for(let i=0;i<n;i++)a.push({r:(c[i]&&c[i].r)||0,p:(c[i]&&c[i].p)||100,x:(c[i]&&c[i].x)||0,y:(c[i]&&c[i].y)||0,z:(c[i]&&c[i].z)||0});return a}
 function cellCount(){return (S.cells||[]).length}
 function perCell(){return S.set.linkAll===false&&cellCount()>1}
-function curCell(){if(!perCell())return null;if(S.cellSel==null||S.cellSel>=cellCount())S.cellSel=0;const c=S.set.cells||(S.set.cells={});return c[S.cellSel]||(c[S.cellSel]={r:0,p:100})}
+function curCell(){if(!perCell())return null;if(S.cellSel==null||S.cellSel>=cellCount()){S.cellSel=null;return null}const c=S.set.cells||(S.set.cells={});return c[S.cellSel]||(c[S.cellSel]={r:0,p:100})}
 function normDeg(v){v=((v%360)+360)%360;if(v>180)v-=360;return Math.round(v*10)/10}
 function getRot(){const c=curCell();return c?c.r:(S.set.rot||0)}
 function setRot(v,soft){v=normDeg(v);const c=curCell();if(c)c.r=v;else S.set.rot=v;if(!soft)renderRot();changed()}
@@ -815,7 +815,15 @@ function rotBy(d){setRot(getRot()+d)}
 function cellPctBy(d){const c=curCell();if(!c)return;c.p=Math.max(10,Math.min(400,Math.round((c.p||100)+d)));renderRot();changed()}
 function rotReset(){const c=curCell();if(c){c.r=0;c.p=100;c.x=0;c.y=0;c.z=0}else{S.set.rot=0;S.set.offX=0;S.set.offY=0}renderRot();changed()}
 /* מיקום המשבצת בפועל (כולל הזזה) – 0..1 מתוך הדף */
-function cellBox(k){const c=(S.cells||[])[k];if(!c)return null;const o=perCell()?((S.set.cells||{})[k]||{}):{};return [c[0]+(S.set.offX||0)+(o.x||0),c[1]+(S.set.offY||0)+(o.y||0),c[2],c[3]]}
+function cellBox(k){
+ const c=(S.cells||[])[k];if(!c)return null;const o=perCell()?((S.set.cells||{})[k]||{}):{};
+ // המלבן של התמונה עצמה (לא של המשבצת): לפי הגודל, ההזזה, ורבע סיבוב
+ let w=c[4]||c[2],h=c[5]||c[3];const f=(o.p||100)/100;w*=f;h*=f;
+ const r=Math.abs(((((S.set.rot||0)+(o.r||0))%180)+180)%180-90)<45,b=imgBox();
+ if(r&&b){const t=w;w=h*b.h/b.w;h=t*b.w/b.h}
+ const cx=c[0]+c[2]/2+(S.set.offX||0)+(o.x||0),cy=c[1]+c[3]/2+(S.set.offY||0)+(o.y||0);
+ return [cx-w/2,cy-h/2,w,h];
+}
 function allOnOne(){const n=Math.min(100,S.sel.length);if(n<2){toast('צריך לפחות שני עמודים');return}S.set.nup=n;S.set.repeat=false;S.sheet=0;S.set.cells={};S.set.offX=S.set.offY=0;renderSettings();changed();toast(n+' עמודים בדף אחד. ב"סיבוב" אפשר להזיז ולסדר כל אחד')}
 function toggleLink(){S.set.linkAll=S.set.linkAll===false;if(S.set.linkAll!==false){S.cellSel=null}else{S.cellSel=0;toast('געו בעותק שבדף כדי לבחור אותו')}renderRot();hiCell();changed()}
 function renderRot(){
@@ -833,14 +841,15 @@ function renderRot(){
    <button class="rbtn" onclick="rotReset()">איפוס</button>
   </div>
   ${pc?'':`<div class="tiny" style="margin-top:8px;text-align:center">גרירה באצבע אחת מזיזה את התוכן בדף · צביטה משנה גודל</div>`}
-  ${pc?`<div class="rrow"><span class="tiny" style="flex:1">עותק ${S.cellSel+1}/${cellCount()} · גוררים להזזה</span><button class="rbtn" onclick="cellLayer(1)">קדימה</button><button class="rbtn" onclick="cellLayer(-1)">אחורה</button><button class="rbtn" onclick="cellPctBy(-5)">−</button><b style="min-width:48px;text-align:center">${c.p||100}%</b><button class="rbtn" onclick="cellPctBy(5)">+</button></div>`:''}`;
+  ${pc&&!c?`<div class="tiny" style="margin-top:10px;text-align:center">געו בתמונה כדי לבחור אותה</div>`:''}
+  ${pc&&c?`<div class="rrow"><span class="tiny" style="flex:1">עותק ${S.cellSel+1}/${cellCount()} · גוררים להזזה</span><button class="rbtn" onclick="cellLayer(1)">קדימה</button><button class="rbtn" onclick="cellLayer(-1)">אחורה</button><button class="rbtn" onclick="cellPctBy(-5)">−</button><b style="min-width:48px;text-align:center">${c.p||100}%</b><button class="rbtn" onclick="cellPctBy(5)">+</button></div>`:''}`;
  hiCell();
 }
 /* המלבן שבו התמונה מוצגת בפועל בתוך אזור התצוגה */
 function imgBox(){const st=$('pvStage'),im=st.querySelector('img');if(!im||!im.naturalWidth)return null;const r=im.getBoundingClientRect(),k=Math.min(r.width/im.naturalWidth,r.height/im.naturalHeight),w=im.naturalWidth*k,h=im.naturalHeight*k;return {x:r.left+(r.width-w)/2,y:r.top+(r.height-h)/2,w,h}}
 function hiCell(){
  const h=$('cellHi');if(!h)return;
- if(S.panel!=='rot'||!perCell()||!S.cells||!S.cells[S.cellSel]){h.style.display='none';return}
+ if(S.panel!=='rot'||!perCell()||S.cellSel==null||!S.cells||!S.cells[S.cellSel]){h.style.display='none';return}
  const b=imgBox();if(!b){h.style.display='none';return}
  const p=h.parentElement.getBoundingClientRect(),c=cellBox(S.cellSel);
  h.style.cssText=`display:block;left:${b.x-p.left+c[0]*b.w}px;top:${b.y-p.top+c[1]*b.h}px;width:${c[2]*b.w}px;height:${c[3]*b.h}px`;
@@ -854,7 +863,7 @@ function initDrag(){
  st.addEventListener('touchstart',e=>{
   if(e.touches.length!==1||S.panel!=='rot'||!S.doc){g=null;return}
   const b=imgBox();if(!b)return;const t=e.touches[0];
-  if(perCell()){const k=cellAt((t.clientX-b.x)/b.w,(t.clientY-b.y)/b.h);if(k<0)return;if(k!==S.cellSel){S.cellSel=k;renderRot()}}
+  if(perCell()){const k=cellAt((t.clientX-b.x)/b.w,(t.clientY-b.y)/b.h);if(k<0){g=null;if(S.cellSel!=null){S.cellSel=null;renderRot()}return}if(k!==S.cellSel){S.cellSel=k;renderRot()}}
   const c=curCell();
   g={x:t.clientX,y:t.clientY,b,ox:c?(c.x||0):(S.set.offX||0),oy:c?(c.y||0):(S.set.offY||0),moved:false};
  },{passive:true});
@@ -875,7 +884,7 @@ function initCellTap(){
   if(S.panel!=='rot'||!perCell())return;const b=imgBox();if(!b)return;
   const x=(e.clientX-b.x)/b.w,y=(e.clientY-b.y)/b.h;
   const k=cellAt(x,y);
-  if(k>=0&&k!==S.cellSel){S.cellSel=k;renderRot()}
+  if(k!==S.cellSel&&!(k<0&&S.cellSel==null)){S.cellSel=k<0?null:k;renderRot()}
  });
 }
 /* ---------- פרויקטים: עבודה שלא הודפסה נשמרת; מה שהודפס נשמר שבוע בארכיון ---------- */
