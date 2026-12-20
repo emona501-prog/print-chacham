@@ -291,6 +291,18 @@ final class Ipp {
 
     /** שולח בקשה (ואם יש – גם קובץ הדפסה אחריה) ומחזיר את התשובה. */
     static Resp send(String printerUri, byte[] request, File doc, int timeoutMs) throws IOException {
+        return send(printerUri, request, doc, timeoutMs, null);
+    }
+
+    /** מעקב אחרי שליחה: כמה נשלח, והאם לעצור. */
+    interface Upload {
+        void at(long sent, long total);
+        boolean abort();
+    }
+
+    static final String STALL = "STALL", ABORT = "ABORT", SENT = "SENT";
+
+    static Resp send(String printerUri, byte[] request, File doc, int timeoutMs, Upload up) throws IOException {
         URL url = httpUrl(printerUri);
         HttpURLConnection c = (HttpURLConnection) url.openConnection();
         if (c instanceof HttpsURLConnection) trustLocal((HttpsURLConnection) c);
@@ -304,26 +316,65 @@ final class Ipp {
             c.setRequestProperty("Accept", "application/ipp");
             long len = request.length + (doc == null ? 0 : doc.length());
             c.setFixedLengthStreamingMode(len);
+            // שומר: כתיבה לרשת יכולה להיתקע בלי סוף אם המדפסת מפסיקה לקבל נתונים
+            final long[] last = {System.currentTimeMillis()};
+            final String[] why = {null};
+            final boolean[] writing = {true};
+            Thread dog = null;
+            if (up != null) {
+                dog = new Thread(() -> {
+                    try {
+                        while (writing[0]) {
+                            Thread.sleep(1000);
+                            if (!writing[0]) break;
+                            String w = up.abort() ? ABORT : System.currentTimeMillis() - last[0] > 90000 ? STALL : null;
+                            if (w != null) { why[0] = w; c.disconnect(); break; }
+                        }
+                    } catch (InterruptedException ignored) {}
+                });
+                dog.setDaemon(true);
+                dog.start();
+            }
             try (OutputStream out = c.getOutputStream()) {
                 out.write(request);
+                long sent = request.length;
                 if (doc != null) {
                     try (InputStream fi = new FileInputStream(doc)) {
-                        byte[] buf = new byte[65536];
+                        byte[] buf = new byte[16384];
                         int n;
-                        while ((n = fi.read(buf)) > 0) out.write(buf, 0, n);
+                        long lastEmit = 0;
+                        while ((n = fi.read(buf)) > 0) {
+                            out.write(buf, 0, n);
+                            sent += n;
+                            last[0] = System.currentTimeMillis();
+                            if (up != null && last[0] - lastEmit > 400) { lastEmit = last[0]; up.at(sent, len); }
+                        }
                     }
                 }
                 out.flush();
+                if (up != null) up.at(len, len);
+            } catch (IOException e) {
+                if (why[0] != null) throw new IOException(why[0]);
+                throw e;
+            } finally {
+                writing[0] = false;
+                if (dog != null) dog.interrupt();
             }
-            int code = c.getResponseCode();
-            if (code != 200) throw new IOException("HTTP " + code);
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            try (InputStream in = c.getInputStream()) {
-                byte[] buf = new byte[16384];
-                int n;
-                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            try {
+                int code = c.getResponseCode();
+                if (code != 200) throw new IOException("HTTP " + code);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                try (InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                }
+                return parse(bo.toByteArray());
+            } catch (java.net.SocketTimeoutException e) {
+                // הכל כבר נשלח – לא שולחים שוב (זה היה מדפיס פעמיים)
+                if (doc != null) throw new IOException(SENT);
+                throw e;
             }
-            return parse(bo.toByteArray());
         } finally {
             c.disconnect();
         }

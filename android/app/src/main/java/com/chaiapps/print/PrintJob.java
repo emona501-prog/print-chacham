@@ -281,7 +281,16 @@ final class PrintJob {
             Ipp.Resp resp = null;
             for (int attempt = 0; attempt < 6; attempt++) {
                 boolean minimal = resp != null && (resp.status == 0x040B || resp.status == 0x0400);
-                resp = Ipp.send(uri, request(uri, s, c, c.format, minimal).bytes(), file, 120000);
+                final int pages = seq.size();
+                resp = Ipp.send(uri, request(uri, s, c, c.format, minimal).bytes(), file, 300000, new Ipp.Upload() {
+                    public void at(long sent, long total) {
+                        int pct = (int) (sent * 100 / Math.max(1, total));
+                        String m = pct >= 100 ? "הכל נשלח, המדפסת מסיימת…"
+                                : "שולח למדפסת… " + pct + "%" + (pages > 1 ? " (בערך דף " + Math.min(pages, 1 + (int) ((long) pct * pages / 100)) + " מתוך " + pages + ")" : "");
+                        say(l, "send", m, pct);
+                    }
+                    public boolean abort() { return cancelled; }
+                });
                 if (resp.status == 0x0507 || resp.status == 0x0502) { // עסוקה
                     say(l, "send", "המדפסת עסוקה, מנסה שוב…", 0);
                     Thread.sleep(4000);
@@ -297,7 +306,13 @@ final class PrintJob {
             say(l, "cancelled", "ההדפסה בוטלה", 0);
         } catch (Exception e) {
             String msg = e.getMessage();
-            if ("NOFORMAT".equals(msg)) {
+            if (Ipp.ABORT.equals(msg) || cancelled) {
+                say(l, "cancelled", "ההדפסה בוטלה", 0);
+            } else if (Ipp.SENT.equals(msg)) {
+                say(l, "done", "נשלח למדפסת", 100);
+            } else if (Ipp.STALL.equals(msg)) {
+                emit(l, "error", "המדפסת הפסיקה לקבל את הדפים באמצע", 0, "stall");
+            } else if ("NOFORMAT".equals(msg)) {
                 emit(l, "error", "המדפסת לא מקבלת הדפסה ישירה. נסה \"הדפסה דרך מערכת אנדרואיד\"", 0, "noformat");
             } else if (e instanceof java.net.SocketTimeoutException || e instanceof java.net.ConnectException
                     || e instanceof java.net.NoRouteToHostException || e instanceof java.net.UnknownHostException) {
