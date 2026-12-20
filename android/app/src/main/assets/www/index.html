@@ -423,6 +423,20 @@ body.panel-mini #top{display:none}
     <div class="tiny" style="margin-top:8px">את הכתובת אפשר למצוא בדף הגדרות שהמדפסת מדפיסה, או בהגדרות הנתב.</div>
   </div>
 
+  <div class="card">
+    <h3><span id="i-direct"></span>חיבור ישיר למדפסת</h3>
+    <div class="tiny">כשהמדפסת לא נמצאת ברשת הביתית, אפשר להתחבר אליה ישירות (Wi-Fi Direct). הטלפון נשאר מחובר גם ל-Wi-Fi של הבית.</div>
+    <button class="btn sec block" id="dirBtn" style="margin-top:10px" onclick="directGo()"></button>
+    <div class="tiny" id="dirNote" style="margin-top:8px"></div>
+    <div class="tog"><span>להתחבר ישירות לבד כשהמדפסת לא נמצאת ברשת</span><button class="sw" id="sw-dirAuto" onclick="LS.set('dirAuto',!dirAuto());this.classList.toggle('on',dirAuto())"></button></div>
+    <button class="more" onclick="const e=$('dirCfg');e.style.display=e.style.display==='none'?'':'none'">שם וסיסמה של הרשת הישירה</button>
+    <div id="dirCfg" style="display:none">
+      <input class="inp" id="dirSsid" placeholder="DIRECT-…" dir="ltr" style="width:100%;margin-top:8px" onchange="dirSave()">
+      <input class="inp" id="dirPass" placeholder="סיסמה (לרוב 12345678)" dir="ltr" style="width:100%;margin-top:8px" onchange="dirSave()">
+      <div class="tiny" style="margin-top:8px">השם והסיסמה מודפסים בדף שהמדפסת מוציאה כשלוחצים על כפתור ה-Wi-Fi שלה. אפשר גם להשאיר ריק – האפליקציה תחפש את המדפסת לבד.</div>
+    </div>
+  </div>
+
   <div class="card" id="infoCard" style="display:none"></div>
 </div></div>
 <div class="panel tall" id="p-projects"><div class="phead"><i class="grab"></i><b>הפרויקטים שלי</b><button class="pclose" onclick="closePanel()" aria-label="סגירה"></button></div><div class="pbody" id="projBody"></div></div>
@@ -504,7 +518,7 @@ const P={
 };
 const ic=(n,c='')=>`<svg class="ic ${c}" viewBox="0 0 24 24">${P[n]||''}</svg>`;
 function fillIcons(){
- const m={'i-pages':'pages','i-eye':'eye','i-book':'book','i-sliders':'sliders','i-share':'share','i-pdf':'pdf','i-android':'android','i-wifi':'wifi','i-plus':'plus','i-star':'star','i-text':'text','i-info':'info','n-print':'file','n-printer':'printer','n-more':'more'};
+ const m={'i-pages':'pages','i-eye':'eye','i-book':'book','i-sliders':'sliders','i-share':'share','i-pdf':'pdf','i-android':'android','i-wifi':'wifi','i-direct':'printer','i-plus':'plus','i-star':'star','i-text':'text','i-info':'info','n-print':'file','n-printer':'printer','n-more':'more'};
  for(const k in m){const e=document.getElementById(k);if(e)e.innerHTML=ic(m[k],'sm').replace('ic sm','ic'+(k.startsWith('n-')?'':' sm'))}
  $('pvNext').innerHTML=ic('left');$('pvPrev').innerHTML=ic('right');
  const t={'t-files':'file','t-pages':'pages','t-set':'sliders','t-rot':'rotate','t-share':'share'};for(const k in t)$(k).innerHTML=ic(t[k]);
@@ -1032,7 +1046,7 @@ function renderPrinterCard(){
  if(!p){c.innerHTML=`<span class="dot"></span><span class="grow"><b>בחירת מדפסת</b><small>לחץ כדי לחפש ברשת</small></span>${ic('down','sm')}`;return}
  const st=S.status==='offline'?{cls:'bad',txt:'לא נמצאה ברשת'}:stateOf(S.info);
  const mk=markers(S.info).filter(m=>m.level>=0);
- c.innerHTML=`<span class="dot ${st.cls}"></span><span class="grow"><b class="ell">${esc(p.name)}</b><small class="ell">${esc(st.txt)}${mk.length?' · טונר '+mk[0].level+'%':''}</small></span>${ic('down','sm')}`;
+ c.innerHTML=`<span class="dot ${st.cls}"></span><span class="grow"><b class="ell">${esc(p.name)}</b><small class="ell">${esc(st.txt)}${p.direct&&S.status==='online'?' · ישיר':''}${mk.length?' · טונר '+mk[0].level+'%':''}</small></span>${ic('down','sm')}`;
 }
 /* שורת הסיכום והכלים שמתחת לתצוגה */
 function renderTools(){
@@ -1064,13 +1078,49 @@ function savePrinter(p){
 function renderPlist(){
  const l=$('plist');
  if(!S.printers.length){l.innerHTML=S.searching?'':'<div class="muted" style="margin-top:10px">עדיין לא נמצאו מדפסות. לחץ על "חפש מדפסות".</div>';return}
- l.innerHTML=S.printers.map((p,i)=>`<div class="pi ${S.cur&&S.cur.uri===p.uri?'on':''}" onclick="selectPrinter(S.printers[${i}])"><span class="radio"></span><div class="grow"><b class="ell" style="display:block">${esc(p.name)}</b><div class="tiny ell" dir="ltr" style="text-align:right">${esc(p.model||'')} · ${esc(p.host)}</div></div><button class="chip" onclick="event.stopPropagation();forget(${i})">${ic('x','sm')}</button></div>`).join('');
+ l.innerHTML=S.printers.map((p,i)=>`<div class="pi ${S.cur&&S.cur.uri===p.uri?'on':''}" onclick="selectPrinter(S.printers[${i}])"><span class="radio"></span><div class="grow"><b class="ell" style="display:block">${esc(p.name)}</b><div class="tiny ell" dir="ltr" style="text-align:right">${esc(p.model||'')} · ${p.direct?'חיבור ישיר':esc(p.host)}</div></div><button class="chip" onclick="event.stopPropagation();forget(${i})">${ic('x','sm')}</button></div>`).join('');
 }
 function forget(i){const p=S.printers.splice(i,1)[0];LS.set('printers',S.printers);if(S.cur&&p&&S.cur.uri===p.uri){S.cur=null;LS.set('cur',null);S.info=null;S.caps=null;renderPrinterCard();$('infoCard').style.display='none'}renderPlist()}
 function discover(full){
  if(S.searching)return;S.searching=true;
  $('scanBtn').innerHTML=`<span class="spin"></span>${full?'סורק את כל הרשת… (עד דקה)':'מחפש מדפסות…'}`;$('scanBtn').disabled=true;renderPlist();
  Native.discover(!!full);
+}
+/* ---------- חיבור ישיר (Wi-Fi Direct) ---------- */
+function dirCfg(){return LS.get('direct',{})||{}}
+function dirAuto(){return LS.get('dirAuto',true)}
+function dirSave(){const c=dirCfg();c.ssid=$('dirSsid').value.trim();c.pass=$('dirPass').value.trim();LS.set('direct',c)}
+function dirUi(){
+ const c=dirCfg(),b=$('dirBtn');if(!b)return;
+ if($('dirSsid')&&!$('dirSsid').matches(':focus'))$('dirSsid').value=c.ssid||'';
+ if($('dirPass')&&!$('dirPass').matches(':focus'))$('dirPass').value=c.pass||'';
+ $('sw-dirAuto').classList.toggle('on',dirAuto());
+ b.disabled=!!S.direct;
+ b.innerHTML=S.direct?'<span class="spin dk"></span>מתחבר ישירות…':ic('printer','sm')+(S.cur&&S.cur.direct&&S.status==='online'?'מחובר ישירות – התחבר שוב':'התחבר ישירות');
+}
+function directGo(auto){
+ if(S.direct)return;
+ const c=dirCfg(),ssid=c.ssid||'',pass=c.pass||(ssid?'12345678':'');
+ S.direct={auto:!!auto};dirUi();$('dirNote').textContent='מתחבר ישירות למדפסת…';
+ Native.directConnect(ssid,pass,S.cur?(S.cur.model||S.cur.name||''):'');
+}
+function directEvent(ev,d){
+ const inJob=S.finding&&S.finding.direct&&S.job===S.finding.job;
+ if(ev==='directStatus'){$('dirNote').textContent=d.msg;if(inJob)$('jobMsg').textContent=d.msg;return}
+ const was=S.direct;S.direct=null;
+ if(ev==='directOk'){
+  const c=dirCfg();c.used=true;LS.set('direct',c);
+  $('dirNote').textContent='מחובר ישירות למדפסת';
+  if(!S.cur||!samePrinter(S.cur,d))selectPrinter(S.printers.find(p=>samePrinter(p,d))||d,true);
+  else if(S.cur.uri!==d.uri||S.status!=='online'){S.cur=Object.assign({},S.cur,d);LS.set('cur',S.cur);Native.info(S.cur.uri)}
+  if(!inJob)toast('מחובר ישירות למדפסת');
+ } else {
+  $('dirNote').textContent=d.msg||'החיבור הישיר נכשל';
+  if(d.code==='needcfg'||d.code==='badcfg'||d.code==='notfound')$('dirCfg').style.display='';
+  if(inJob)findFailed();
+  else if(was&&!was.auto)toast(d.msg||'החיבור הישיר נכשל',3500);
+ }
+ dirUi();
 }
 function setScanBtn(){$('scanBtn').innerHTML=ic('search','sm')+'חפש מדפסות';$('scanBtn').disabled=false}
 function manualAdd(){const v=$('manualIp').value.trim();if(!v)return;toast('בודק את הכתובת…');Native.probe(v)}
@@ -1079,7 +1129,7 @@ function renderInfo(){
  const card=$('infoCard'),i=S.info,p=S.cur;
  if(!p){card.style.display='none';return}
  card.style.display='';
- if(S.status==='offline'){card.innerHTML=`<h3>${ic('info','sm')}${esc(p.name)}</h3><div class="warn err">${ic('alert','sm')}<span>המדפסת לא עונה. ודא שהיא דולקת ומחוברת לאותה רשת Wi-Fi כמו הטלפון.</span></div><div class="two"><button class="btn sec" onclick="Native.info(S.cur.uri)">${ic('refresh','sm')}נסה שוב</button><button class="btn sec" onclick="discover(false)">${ic('search','sm')}חפש מחדש</button></div>`;return}
+ if(S.status==='offline'){card.innerHTML=`<h3>${ic('info','sm')}${esc(p.name)}</h3><div class="warn err">${ic('alert','sm')}<span>המדפסת לא עונה. ודא שהיא דולקת ומחוברת לאותה רשת Wi-Fi כמו הטלפון.</span></div><div class="two"><button class="btn sec" onclick="Native.info(S.cur.uri)">${ic('refresh','sm')}נסה שוב</button><button class="btn sec" onclick="discover(false)">${ic('search','sm')}חפש מחדש</button></div><button class="btn sec block" style="margin-top:10px" onclick="directGo()">${ic('printer','sm')}התחבר ישירות למדפסת</button>`;return}
  if(!i){card.innerHTML=`<h3>${ic('info','sm')}${esc(p.name)}</h3><div class="center" style="padding:20px"><span class="spin dk"></span><div class="muted" style="margin-top:8px">מקבל מידע מהמדפסת…</div></div>`;return}
  const st=stateOf(i),c=S.caps||{},g=k=>(i[k]||[]);
  const rs=reasonText(i['printer-state-reasons']);
@@ -1213,7 +1263,7 @@ function jobUpdate(j){
   const err=j.stage==='error';
   const net=err&&(j.code==='network'||j.code==='notfound'),stall=err&&j.code==='stall';
   $('ovBody').innerHTML=`<div class="bigic ${err?'bad':''}">${ic(err?'alert':'x','lg')}</div><h2 class="center">${err?'ההדפסה לא הצליחה':'ההדפסה בוטלה'}</h2><div class="center muted">${esc(j.msg||'')}</div>
-   ${net?`<ol class="steps" style="font-size:14px"><li>ודא שהמדפסת דולקת. אם היא במצב שינה – לחץ על כפתור ההפעלה שלה.</li><li>חכה שנורית ה-Wi-Fi במדפסת תידלק קבוע (לא מהבהבת).</li><li>ודא שהטלפון מחובר ל-Wi-Fi של הבית (לא לגלישה סלולרית).</li><li>לחץ "נסה שוב". האפליקציה תחפש את המדפסת לבד.</li></ol>`:''}${stall?`<ol class="steps" style="font-size:14px"><li>בדוק שאין נייר תקוע ושיש נייר במגש.</li><li>אם הנורית במדפסת כתומה או מהבהבת – כבה והדלק אותה.</li><li>ודא שהטלפון נשאר מחובר לאותה רשת Wi-Fi כל זמן ההדפסה.</li><li>לחץ "נסה שוב". אם רק חלק מהדפים יצאו, אפשר לבחור ב"עמודים" רק את מה שחסר.</li></ol>`:''}${rs.length?`<div class="warn">${ic('alert','sm')}<span>${rs.map(esc).join('<br>')}</span></div>`:''}
+   ${net?`<ol class="steps" style="font-size:14px"><li>ודא שהמדפסת דולקת. אם היא במצב שינה – לחץ על כפתור ההפעלה שלה.</li><li>חכה שנורית ה-Wi-Fi במדפסת תידלק קבוע (לא מהבהבת).</li><li>ודא שהטלפון מחובר ל-Wi-Fi של הבית (לא לגלישה סלולרית).</li><li>לחץ "נסה שוב". האפליקציה תחפש את המדפסת לבד, ואם צריך – תתחבר אליה ישירות.</li></ol>`:''}${stall?`<ol class="steps" style="font-size:14px"><li>בדוק שאין נייר תקוע ושיש נייר במגש.</li><li>אם הנורית במדפסת כתומה או מהבהבת – כבה והדלק אותה.</li><li>ודא שהטלפון נשאר מחובר לאותה רשת Wi-Fi כל זמן ההדפסה.</li><li>לחץ "נסה שוב". אם רק חלק מהדפים יצאו, אפשר לבחור ב"עמודים" רק את מה שחסר.</li></ol>`:''}${rs.length?`<div class="warn">${ic('alert','sm')}<span>${rs.map(esc).join('<br>')}</span></div>`:''}
    ${err&&!S.job.local?`<div class="two"><button class="btn sec" onclick="closeOv();doPrint()">נסה שוב</button><button class="btn sec" onclick="closeOv();systemPrint()">דרך אנדרואיד</button></div>`:''}
    <button class="btn ghost block" style="margin-top:12px" onclick="closeOv()">סגור</button>`;
  }
@@ -1251,7 +1301,7 @@ function panel(id){
  if(id==='rot')renderRot();
  if(id==='projects')renderProjects();
  S.panel=id;$('p-'+id).querySelector('.pbody').scrollTop=0;
- if(id==='printers'){renderPlist();renderInfo();if(!S.printers.length&&!S.searching)discover(false)}
+ if(id==='printers'){renderPlist();renderInfo();dirUi();if(!S.printers.length&&!S.searching)discover(false)}
 }
 function closePanel(){
  if(!S.panel)return;
@@ -1327,7 +1377,9 @@ const App={
     $('pvMiniInfo').textContent=$('pvInfo').textContent;$('pvMiniNext').disabled=$('pvNext').disabled;$('pvMiniPrev').disabled=$('pvPrev').disabled;
     updateDock();{const im=$('pvStage').querySelector('img');if(im)im.onload=hiCell}if(S.panel==='rot'&&!$('rotDeg').matches(':focus'))renderRot();break;
    case 'previewError':$('pvStage').innerHTML='<span class="muted">התצוגה המקדימה נכשלה</span>';break;
+   case 'directStatus':case 'directOk':case 'directFail':directEvent(ev,d);break;
    case 'printer':
+    if(d.direct===undefined)d.direct=false;
     savePrinter(d);renderPlist();foundDuringFind(d);
     if(!S.cur){selectPrinter(d,true)}
     break;
@@ -1337,14 +1389,17 @@ const App={
     S.searching=false;setScanBtn();renderPlist();
     if(S.finding&&!S.finding.found){
      // לא נמצאה בחיפוש המהיר – סריקה מלאה של הרשת, ואם גם זה לא – הודעה
-     if(!S.finding.full){S.finding.full=true;discover(true)}else findFailed();
+     if(!S.finding.full){S.finding.full=true;discover(true)}
+     else if(dirAuto()&&!S.finding.direct){S.finding.direct=true;$('jobMsg').textContent='לא נמצאה ברשת – מתחבר אליה ישירות…';clearTimeout(S.findTimer);S.findTimer=setTimeout(()=>{if(S.finding&&!S.finding.found)findFailed()},75000);directGo(true)}
+     else findFailed();
     }
+    else if(!S.finding&&S.status==='offline'&&S.cur&&dirAuto()&&dirCfg().used&&!S.dirTried){S.dirTried=true;directGo(true)}
     if(!d.count&&!S.printers.length)$('scanNote').innerHTML='<b>לא נמצאו מדפסות.</b> ודא שהמדפסת דולקת, מחוברת ל-Wi-Fi (נורית ה-Wi-Fi דולקת), ושהטלפון באותה רשת. אפשר גם להוסיף לפי כתובת IP.';
     break;
    case 'info':
     if(!S.cur||d._uri!==S.cur.uri)return;
-    S.info=d;S.caps=d._caps||null;S.status='online';
-    renderPrinterCard();renderInfo();renderSettings();changed();break;
+    S.info=d;S.caps=d._caps||null;S.status='online';S.dirTried=false;
+    renderPrinterCard();dirUi();renderInfo();renderSettings();changed();break;
    case 'infoError':
     if(!S.cur)return;
     S.status='offline';renderPrinterCard();renderInfo();

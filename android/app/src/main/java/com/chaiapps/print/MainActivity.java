@@ -334,6 +334,68 @@ public class MainActivity extends Activity {
 
     private boolean pickAppend = false;
 
+    // ---------- חיבור ישיר (Wi-Fi Direct) ----------
+
+    private static final int REQ_DIRECT = 77;
+    private String[] directArgs;
+    private boolean directBusy;
+
+    private String[] directPerms() {
+        return android.os.Build.VERSION.SDK_INT >= 33
+                ? new String[]{"android.permission.NEARBY_WIFI_DEVICES"}
+                : new String[]{android.Manifest.permission.ACCESS_FINE_LOCATION};
+    }
+
+    private boolean hasDirectPerms() {
+        for (String p : directPerms())
+            if (checkSelfPermission(p) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false;
+        return true;
+    }
+
+    private void directGo(String ssid, String pass, String hint) {
+        if (directBusy) return;
+        if (!hasDirectPerms()) {
+            directArgs = new String[]{ssid, pass, hint};
+            requestPermissions(directPerms(), REQ_DIRECT);
+            return;
+        }
+        directBusy = true;
+        new Direct(this, netExec).start(ssid, pass, hint, new Direct.Listener() {
+            public void status(String msg) { emitErr("directStatus", msg); }
+            public void ok(JSONObject printer) {
+                directBusy = false;
+                emit("printer", printer.toString());
+                emit("directOk", printer.toString());
+            }
+            public void fail(String msg, String code) {
+                directBusy = false;
+                try {
+                    JSONObject o = new JSONObject();
+                    o.put("msg", msg);
+                    o.put("code", code);
+                    emit("directFail", o.toString());
+                } catch (Exception ignored) {}
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (req != REQ_DIRECT) return;
+        String[] a = directArgs;
+        directArgs = null;
+        if (a != null && hasDirectPerms()) directGo(a[0], a[1], a[2]);
+        else {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("msg", "בלי ההרשאה \"מכשירים בקרבת מקום\" אי אפשר להתחבר ישירות למדפסת");
+                o.put("code", "perm");
+                emit("directFail", o.toString());
+            } catch (Exception ignored) {}
+        }
+    }
+
     // ---------- תקשורת עם הממשק ----------
 
     private void emit(String ev, String json) {
@@ -590,6 +652,14 @@ public class MainActivity extends Activity {
                 public void done(int count) { emit("discoverDone", "{\"count\":" + count + "}"); }
             }).start(scan, scan ? 4 : 6);
         }
+
+        @JavascriptInterface
+        public void directConnect(String ssid, String pass, String hint) {
+            main.post(() -> directGo(ssid, pass, hint));
+        }
+
+        @JavascriptInterface
+        public void directStop() { Direct.stop(MainActivity.this); }
 
         @JavascriptInterface
         public void probe(String host) {
