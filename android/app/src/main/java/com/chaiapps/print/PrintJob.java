@@ -277,6 +277,14 @@ final class PrintJob {
             else writeRaster(lay, seq, c, file, p);
             if (cancelled) { say(l, "cancelled", "ההדפסה בוטלה", 0); return; }
 
+            // הדפסה קודמת שנקטעה עלולה לתפוס את המדפסת – מבטלים אותה לפני ששולחים
+            List<Integer> old = Ipp.ourOpenJobs(uri, version);
+            if (!old.isEmpty()) {
+                say(l, "send", "מנקה הדפסה קודמת שנתקעה…", 0);
+                for (int id : old) try { Ipp.cancelJob(uri, id, version); } catch (Exception ignored) {}
+                Thread.sleep(3000);
+            }
+            if (cancelled) { say(l, "cancelled", "ההדפסה בוטלה", 0); return; }
             say(l, "send", "שולח למדפסת…", 0);
             Ipp.Resp resp = null;
             for (int attempt = 0; attempt < 6; attempt++) {

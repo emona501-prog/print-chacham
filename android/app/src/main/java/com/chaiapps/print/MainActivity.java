@@ -63,7 +63,11 @@ public class MainActivity extends Activity {
     private List<Object> lastCleared = null;
     private List<Uri> pendingShare = null;
     private String pendingText = null;
-    private volatile PrintJob job;
+    // ההדפסה שייכת לתהליך ולא למסך: אם המסך נבנה מחדש, היא ממשיכה והמסך החדש מתחבר אליה
+    private static volatile MainActivity live;
+    private static volatile PrintJob job;
+    private static volatile String jobLast, jobTitle;
+    private static volatile boolean jobSeen = true;
     private volatile int previewSeq = 0;
     private boolean pageReady = false;
     private Intent pendingIntent;
@@ -73,6 +77,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        live = this;
         getWindow().setStatusBarColor(0xFFF4F1EA);
         getWindow().setNavigationBarColor(0xFFFFFFFF);
         if (android.os.Build.VERSION.SDK_INT >= 23)
@@ -93,8 +98,17 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public boolean onRenderProcessGone(WebView v, android.webkit.RenderProcessGoneDetail d) {
+                // המערכת סגרה את תצוגת הדף ברקע – בונים את המסך מחדש במקום לקרוס
+                pageReady = false;
+                main.post(MainActivity.this::recreate);
+                return true;
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
                 pageReady = true;
+                resumeJobUi();
                 if (pendingIntent != null) { Intent i = pendingIntent; pendingIntent = null; handleIntent(i); }
             }
         });
@@ -797,15 +811,41 @@ public class MainActivity extends Activity {
         public void exit() { main.post(MainActivity.this::finish); }
     }
 
+    /** המסך נטען מחדש בזמן הדפסה (או אחריה) – מחזירים את חלון ההדפסה למצב שבו הוא היה. */
+    private void resumeJobUi() {
+        if (job == null && (jobSeen || jobLast == null)) return;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("title", jobTitle == null ? "" : jobTitle);
+            o.put("running", job != null);
+            o.put("last", jobLast == null ? new JSONObject() : new JSONObject(jobLast));
+            emit("jobResume", o.toString());
+            jobSeen = true;
+        } catch (Exception ignored) {}
+    }
+
+    private static void jobEmit(String st) {
+        jobLast = st;
+        MainActivity a = live;
+        if (a != null && a.pageReady && !a.isFinishing()) { a.emit("job", st); jobSeen = true; }
+        else jobSeen = false;
+    }
+
     private void startJob(Doc d, String uri, String settings) {
         PrintJob j = new PrintJob();
         job = j;
+        jobLast = null;
+        jobSeen = true;
         synchronized (d) { d.jobsUsing++; }
+        final android.content.Context app = getApplicationContext();
         jobExec.submit(() -> {
             try {
                 Settings s = Settings.parse(settings, d.pages.size());
-                j.run(d, s, uri, work(), st -> emit("job", st.toString()));
+                jobTitle = s.jobName;
+                KeepAlive.start(app, s.jobName);
+                j.run(d, s, uri, work(), st -> jobEmit(st.toString()));
             } finally {
+                KeepAlive.stop(app);
                 synchronized (d) {
                     d.jobsUsing--;
                     if (d.jobsUsing == 0 && d.closeWhenFree) d.close();
@@ -926,6 +966,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        if (live == this) live = null;
         Doc d = doc;
         if (d != null && d.jobsUsing == 0) d.close();
     }

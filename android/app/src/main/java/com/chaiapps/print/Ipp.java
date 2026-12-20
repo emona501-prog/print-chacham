@@ -37,6 +37,7 @@ final class Ipp {
     static final int OP_CANCEL_JOB = 0x0008;
     static final int OP_GET_JOB_ATTRS = 0x0009;
     static final int OP_GET_PRINTER_ATTRS = 0x000B;
+    static final int OP_GET_JOBS = 0x000A;
 
     // קבוצות
     static final int G_OPERATION = 0x01, G_JOB = 0x02, G_END = 0x03, G_PRINTER = 0x04, G_UNSUPPORTED = 0x05;
@@ -422,6 +423,28 @@ final class Ipp {
                 .strs(T_KEYWORD, "requested-attributes", "job-state", "job-state-reasons",
                         "job-impressions-completed", "job-media-sheets-completed", "job-state-message");
         return send(uri, r.bytes(), 10000);
+    }
+
+    /** עבודות ישנות שלנו שנתקעו במדפסת (למשל הדפסה שנקטעה באמצע). */
+    static List<Integer> ourOpenJobs(String uri, int version) {
+        List<Integer> ids = new ArrayList<>();
+        try {
+            Req r = Req.standard(version, OP_GET_JOBS, uri)
+                    .str(T_NAME, "requesting-user-name", "print-chacham")
+                    .str(T_KEYWORD, "which-jobs", "not-completed")
+                    .strs(T_KEYWORD, "requested-attributes", "job-id", "job-originating-user-name", "job-state");
+            Resp resp = send(uri, r.bytes(), 8000);
+            if (!resp.ok()) return ids;
+            for (int i = 0; i < resp.groups.size(); i++) {
+                if (resp.groupTags.get(i) != G_JOB) continue;
+                Map<String, List<Object>> m = resp.groups.get(i);
+                List<Object> id = m.get("job-id"), user = m.get("job-originating-user-name");
+                if (id == null || id.isEmpty() || !(id.get(0) instanceof Integer)) continue;
+                if (user == null || user.isEmpty() || !"print-chacham".equals(String.valueOf(user.get(0)))) continue;
+                ids.add((Integer) id.get(0));
+            }
+        } catch (Exception ignored) {}
+        return ids;
     }
 
     static Resp cancelJob(String uri, int jobId, int version) throws IOException {

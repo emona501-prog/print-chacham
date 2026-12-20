@@ -1407,6 +1407,11 @@ const App={
     if(!S.searching&&!S.autoRetry){S.autoRetry=true;discover(false)}
     break;
    case 'job':jobUpdate(d);break;
+   case 'jobResume':
+    // חזרנו לאפליקציה באמצע הדפסה (או אחריה) – פותחים שוב את חלון ההדפסה
+    if(!S.job)openJob(d.title||'הדפסה');
+    if(d.last&&d.last.stage)jobUpdate(d.last);else if(!d.running)closeOv();
+    break;
    case 'update':S.updAvail=true;$('updBtn').style.display='';$('updBtn').innerHTML=ic('refresh')+'<span class="badge"></span>';snack('יש גרסה חדשה לאפליקציה','עדכן',()=>{updOpen();updGo()},12000);break;
    case 'updateMsg':$('updMsg').textContent=d.msg;if($('updState'))$('updState').textContent=d.msg;else toast(d.msg);break;
   }
