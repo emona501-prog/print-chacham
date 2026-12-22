@@ -87,6 +87,16 @@ final class Layout {
 
     /** קובץ א' מקדימה וקובץ ב' מאחור: כמה דפים יש בכל צד (‎-1 = מצב רגיל). */
     int frontCount = -1, backCount = -1;
+    /** זוגות פנים/גב לפי המיקום המקורי בקבצים (גם כשמסירים עמודים). null = לפי הסדר */
+    private List<int[]> leafPairs = null;
+
+    private List<int[]> fbPairs() {
+        if (leafPairs != null) return leafPairs;
+        List<int[]> out = new ArrayList<>();
+        int n = Math.max(frontCount, backCount);
+        for (int i = 0; i < n; i++) out.add(new int[]{i < frontCount ? i : -1, i < backCount ? frontCount + i : -1});
+        return out;
+    }
 
     boolean frontBack() { return frontCount >= 0; }
 
@@ -98,6 +108,35 @@ final class Layout {
             int first = doc.pages.get(pg[0]).srcIndex;
             List<Integer> a = new ArrayList<>(), b = new ArrayList<>();
             for (int p : pg) (doc.pages.get(p).srcIndex == first ? a : b).add(p);
+            if (!b.isEmpty() && s.nup <= 1) {
+                // כל דף נייר שומר על הזוג המקורי שלו: עמוד n של קובץ א' עם עמוד n של קובץ ב'.
+                // הסרת עמוד משאירה את הצד שלו ריק, ודף נייר נעלם רק כששני הצדדים שלו הוסרו.
+                List<Integer> aAll = new ArrayList<>(), bAll = new ArrayList<>();
+                for (int i = 0; i < doc.pages.size(); i++) (doc.pages.get(i).srcIndex == first ? aAll : bAll).add(i);
+                if (s.fbSwap) { List<Integer> t = aAll; aAll = bAll; bAll = t; }
+                if (s.fbBackRev) java.util.Collections.reverse(bAll);
+                java.util.Set<Integer> sel = new java.util.HashSet<>();
+                for (int p : pg) sel.add(p);
+                List<Integer> fr = new ArrayList<>(), bk = new ArrayList<>();
+                List<int[]> raw = new ArrayList<>();
+                int n = Math.max(aAll.size(), bAll.size());
+                for (int i = 0; i < n; i++) {
+                    int f = i < aAll.size() && sel.contains(aAll.get(i)) ? aAll.get(i) : -1;
+                    int k = i < bAll.size() && sel.contains(bAll.get(i)) ? bAll.get(i) : -1;
+                    if (f < 0 && k < 0) continue;
+                    if (f >= 0) fr.add(f);
+                    if (k >= 0) bk.add(k);
+                    raw.add(new int[]{f, k});
+                }
+                buildFor(toArr(fr));
+                frontCount = sheets.size();
+                buildFor(toArr(bk));
+                backCount = sheets.size() - frontCount;
+                leafPairs = new ArrayList<>();
+                int fi = 0, bi = 0;
+                for (int[] r : raw) leafPairs.add(new int[]{r[0] >= 0 ? fi++ : -1, r[1] >= 0 ? frontCount + bi++ : -1});
+                return;
+            }
             if (!b.isEmpty()) {
                 if (s.fbSwap) { List<Integer> t = a; a = b; b = t; }
                 if (s.fbBackRev) java.util.Collections.reverse(b);
@@ -162,10 +201,7 @@ final class Layout {
         boolean manual = s.duplex.equals("manual");
         if (frontBack()) {
             // זוגות: דף n של קובץ א' + דף n של קובץ ב' על הגב שלו (ריק אם אין)
-            int leaves = Math.max(frontCount, backCount);
-            List<int[]> pairs = new ArrayList<>();
-            for (int i = 0; i < leaves; i++)
-                pairs.add(new int[]{i < frontCount ? i : -1, i < backCount ? frontCount + i : -1});
+            List<int[]> pairs = new ArrayList<>(fbPairs());
             if (s.reverse) java.util.Collections.reverse(pairs);
             for (int[] pr : pairs) { base.add(pr[0]); base.add(pr[1]); }
         } else {
@@ -198,7 +234,7 @@ final class Layout {
     /** כמה דפי נייר יצאו בסך הכול. */
     int paperCount() {
         int n = sheets.size();
-        if (frontBack()) return Math.max(frontCount, backCount) * s.copies;
+        if (frontBack()) return fbPairs().size() * s.copies;
         if (s.duplex.equals("none")) return n * s.copies;
         return ((n + 1) / 2) * s.copies;
     }
@@ -344,8 +380,7 @@ final class Layout {
     List<int[]> leaves() {
         List<int[]> out = new ArrayList<>();
         if (frontBack()) {
-            int n = Math.max(frontCount, backCount);
-            for (int i = 0; i < n; i++) out.add(new int[]{i < frontCount ? i : -1, i < backCount ? frontCount + i : -1});
+            out.addAll(fbPairs());
         } else {
             for (int i = 0; i < sheets.size(); i += 2) out.add(new int[]{i, i + 1 < sheets.size() ? i + 1 : -1});
         }
