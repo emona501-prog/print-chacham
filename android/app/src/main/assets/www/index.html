@@ -1246,7 +1246,7 @@ function jobUpdate(j){
  if(!msg)return;
  msg.textContent=j.msg||'';
  if(j.stage==='prepare'&&j.pct>0){bar.classList.remove('ind');bar.firstChild.style.width=j.pct+'%'}
- else if(j.stage==='send'&&j.pct>0){bar.classList.remove('ind');bar.firstChild.style.width=j.pct+'%'}
+ else if((j.stage==='send'||j.stage==='printing')&&j.pct>0){bar.classList.remove('ind');bar.firstChild.style.width=j.pct+'%'}
  else if(['connect','send','queued','printing'].includes(j.stage)){bar.classList.add('ind')}
  if(j.stage==='printing'&&j.impressions>0)msg.textContent='מדפיס… יצאו '+j.impressions+' דפים';
  if(j.waitEnd){S.job.waitSince=S.job.waitSince||Date.now();if(Date.now()-S.job.waitSince>15000&&!$('jobLeave')){btn.insertAdjacentHTML('afterend','<button class="more" id="jobLeave" style="margin-top:10px" onclick="S.ovClosable=true;closeOv()">סגור – הכל כבר נשלח, המדפסת תמשיך לבד</button>')}}
@@ -1262,7 +1262,7 @@ function jobUpdate(j){
  } else if(j.stage==='error'||j.stage==='cancelled'){
   S.ovClosable=true;
   const err=j.stage==='error';
-  const net=err&&(j.code==='network'||j.code==='notfound'),stall=err&&j.code==='stall';
+  const net=err&&(j.code==='network'||j.code==='notfound'),stall=err&&(j.code==='stall'||j.code==='stuckprint');
   $('ovBody').innerHTML=`<div class="bigic ${err?'bad':''}">${ic(err?'alert':'x','lg')}</div><h2 class="center">${err?'ההדפסה לא הצליחה':'ההדפסה בוטלה'}</h2><div class="center muted">${esc(j.msg||'')}</div>
    ${net?`<ol class="steps" style="font-size:14px"><li>ודא שהמדפסת דולקת. אם היא במצב שינה – לחץ על כפתור ההפעלה שלה.</li><li>חכה שנורית ה-Wi-Fi במדפסת תידלק קבוע (לא מהבהבת).</li><li>ודא שהטלפון מחובר ל-Wi-Fi של הבית (לא לגלישה סלולרית).</li><li>לחץ "נסה שוב". האפליקציה תחפש את המדפסת לבד, ואם צריך – תתחבר אליה ישירות.</li></ol>`:''}${stall?`<ol class="steps" style="font-size:14px"><li>בדוק שאין נייר תקוע ושיש נייר במגש.</li><li>אם הנורית במדפסת כתומה או מהבהבת – כבה והדלק אותה.</li><li>ודא שהטלפון נשאר מחובר לאותה רשת Wi-Fi כל זמן ההדפסה.</li><li>לחץ "נסה שוב". אם רק חלק מהדפים יצאו, אפשר לבחור ב"עמודים" רק את מה שחסר.</li></ol>`:''}${rs.length?`<div class="warn">${ic('alert','sm')}<span>${rs.map(esc).join('<br>')}</span></div>`:''}
    ${err&&!S.job.local?`<div class="two"><button class="btn sec" onclick="closeOv();doPrint()">נסה שוב</button><button class="btn sec" onclick="closeOv();systemPrint()">דרך אנדרואיד</button></div>`:''}
