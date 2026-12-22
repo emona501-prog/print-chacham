@@ -299,13 +299,13 @@ final class PrintJob {
                             Thread.sleep(4000);
                             if (!waiting[0] || !sentAll[0]) continue;
                             try {
-                                Ipp.Resp pr = Ipp.getPrinterAttributes(puri, 5000, "printer-state", "printer-state-reasons");
+                                Ipp.Resp pollResp = Ipp.getPrinterAttributes(puri, 5000, "printer-state", "printer-state-reasons");
                                 JSONObject o = new JSONObject();
-                                int st = pr.firstInt(Ipp.G_PRINTER, "printer-state", 0);
+                                int st = pollResp.firstInt(Ipp.G_PRINTER, "printer-state", 0);
                                 o.put("stage", "send");
                                 o.put("pct", 100);
                                 o.put("waitEnd", true);
-                                o.put("reasons", android.text.TextUtils.join(",", strs(pr.merged(Ipp.G_PRINTER), "printer-state-reasons")));
+                                o.put("reasons", android.text.TextUtils.join(",", strs(pollResp.merged(Ipp.G_PRINTER), "printer-state-reasons")));
                                 o.put("msg", st == 5 ? "המדפסת עצרה" : st == 3 ? "הכל נשלח – המדפסת סיימה להדפיס" : "הכל נשלח, המדפסת מדפיסה…");
                                 if (waiting[0]) emitJson(l, o);
                             } catch (Exception e) {
