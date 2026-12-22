@@ -277,6 +277,7 @@ body.panel-mini #top{display:none}
 .panel .set.inline{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .panel .set.inline .lbl{margin:0}
 .panel .set.inline .tog{width:100%}
+.resume{display:block;background:#FFF6E5;border:1px solid #F0D9A8;border-radius:14px;padding:8px 10px;margin-bottom:8px;font-size:13px;color:#6B4E16}.resume .rtxt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.resume .rrow2{display:flex;align-items:center;gap:8px}.resume .btn.sm{flex:1;width:auto;padding:9px 12px;font-size:15px;min-height:0}.resume .iconbtn{width:32px;height:32px;min-width:32px;border-radius:50%;border:0;background:#F3E3BF;color:#6B4E16;font-size:18px;display:grid;place-items:center;padding:0}
 </style>
 </head>
 <body>
@@ -313,7 +314,7 @@ body.panel-mini #top{display:none}
     <button class="tool" onclick="panel('share')"><span id="t-share"></span><em>שיתוף</em></button>
   </div>
 
-  <div class="dock" id="dock"><button class="btn" id="printBtn" onclick="doPrint()"></button></div>
+  <div class="dock" id="dock"><div id="resumeBar"></div><button class="btn" id="printBtn" onclick="doPrint()"></button></div>
 </div>
 
 <div id="pback" onclick="closePanel()"></div>
@@ -1050,6 +1051,7 @@ function renderPrinterCard(){
 }
 /* שורת הסיכום והכלים שמתחת לתצוגה */
 function renderTools(){
+ renderResume();
  const q=$('quick');if(!q)return;
  const s=S.set,pp=PAPERS.find(x=>x[0]===s.paper),paper=pp&&s.paper!=='custom'?pp[1]:`${s.paperW}×${s.paperH}`;
  const parts=[s.copies>1?s.copies+' עותקים':'עותק אחד',paper,s.color&&(!S.caps||S.caps.color)?'צבע':'שחור-לבן'];
@@ -1196,6 +1198,27 @@ function doPrint(){
   <div class="two" style="margin-top:16px"><button class="btn" style="min-height:54px;font-size:17px" onclick="closeOv();startPrint()">${ic('printer','sm')}הדפס</button><button class="btn ghost" style="min-height:54px" onclick="closeOv()">ביטול</button></div>`;
  $('ov').classList.add('on');updateBack&&updateBack();
 }
+/* ---------- המשך מאיפה שעצר ---------- */
+function resumeKey(){return S.doc?[S.doc.name,fileCount(),S.sel.join(','),S.set.duplex,S.set.nup,S.set.copies].join('|'):''}
+function resumeGet(){const r=LS.get('resume',null);return r&&r.key===resumeKey()&&r.printed>0&&r.printed<r.total?r:null}
+function resumeTrack(j){
+ if(!S.job||S.job.local||!S.doc||!(j.total>0))return;
+ if(j.stage==='done'){const r=LS.get('resume',null);if(r&&r.key===resumeKey())LS.set('resume',null);return}
+ if(j.printed>0&&j.printed<j.total)LS.set('resume',{key:resumeKey(),printed:j.printed,total:j.total,side:S.manual?S.manual.side:1});
+}
+function renderResume(){
+ const b=$('resumeBar');if(!b)return;const r=resumeGet();
+ if(!r||!S.cur){b.innerHTML='';return}
+ b.innerHTML=`<div class="resume"><div class="rtxt"><span>ההדפסה נעצרה אחרי ${r.printed} מתוך ${r.total} דפים${r.side===2?' (צד ב׳)':''}</span><button class="iconbtn" onclick="LS.set('resume',null);renderResume()" aria-label="סגור">${ic('x','sm')}</button></div><div class="rrow2">
+  <button class="iconbtn sm" onclick="resumeBy(-1)" aria-label="פחות">−</button><button class="btn sm" onclick="resumePrint()">המשך מדף ${r.printed+1}</button><button class="iconbtn sm" onclick="resumeBy(1)" aria-label="יותר">+</button></div></div>`;
+}
+function resumeBy(d){const r=resumeGet();if(!r)return;r.printed=Math.max(1,Math.min(r.total-1,r.printed+d));LS.set('resume',r);renderResume()}
+function resumePrint(){
+ const r=resumeGet();if(!r||!S.cur)return;
+ S.manual=r.side===2?{side:2}:(S.set.duplex==='manual'?{side:1}:null);
+ openJob(S.doc.name+(r.side===2?' – צד ב׳':'')+' – המשך מדף '+(r.printed+1));
+ Native.print(S.cur.uri,payload({manualSide:r.side,skip:r.printed}));
+}
 function startPrint(){
  if(S.caps&&!S.caps.format){systemPrint();return}
  S.manual=S.set.duplex==='manual'?{side:1}:null;
@@ -1242,6 +1265,7 @@ function findFailed(){
 function jobUpdate(j){
  if(!S.job)return;
  if(j.stage==='error'&&j.code==='network'&&!S.job.retried&&!S.job.local&&S.cur){findAndRetry();return}
+ resumeTrack(j);
  const msg=$('jobMsg'),bar=$('jobBar'),warn=$('jobWarn'),btn=$('jobBtn');
  if(!msg)return;
  msg.textContent=j.msg||'';
@@ -1265,6 +1289,7 @@ function jobUpdate(j){
   const net=err&&(j.code==='network'||j.code==='notfound'),stall=err&&(j.code==='stall'||j.code==='stuckprint');
   $('ovBody').innerHTML=`<div class="bigic ${err?'bad':''}">${ic(err?'alert':'x','lg')}</div><h2 class="center">${err?'ההדפסה לא הצליחה':'ההדפסה בוטלה'}</h2><div class="center muted">${esc(j.msg||'')}</div>
    ${net?`<ol class="steps" style="font-size:14px"><li>ודא שהמדפסת דולקת. אם היא במצב שינה – לחץ על כפתור ההפעלה שלה.</li><li>חכה שנורית ה-Wi-Fi במדפסת תידלק קבוע (לא מהבהבת).</li><li>ודא שהטלפון מחובר ל-Wi-Fi של הבית (לא לגלישה סלולרית).</li><li>לחץ "נסה שוב". האפליקציה תחפש את המדפסת לבד, ואם צריך – תתחבר אליה ישירות.</li></ol>`:''}${stall?`<ol class="steps" style="font-size:14px"><li>בדוק שאין נייר תקוע ושיש נייר במגש.</li><li>אם הנורית במדפסת כתומה או מהבהבת – כבה והדלק אותה.</li><li>ודא שהטלפון נשאר מחובר לאותה רשת Wi-Fi כל זמן ההדפסה.</li><li>לחץ "נסה שוב". אם רק חלק מהדפים יצאו, אפשר לבחור ב"עמודים" רק את מה שחסר.</li></ol>`:''}${rs.length?`<div class="warn">${ic('alert','sm')}<span>${rs.map(esc).join('<br>')}</span></div>`:''}
+   ${!S.job.local&&resumeGet()?`<button class="btn block" style="margin-top:12px" onclick="closeOv();resumePrint()">${ic('printer','sm')}המשך מדף ${resumeGet().printed+1}</button>`:''}
    ${err&&!S.job.local?`<div class="two"><button class="btn sec" onclick="closeOv();doPrint()">נסה שוב</button><button class="btn sec" onclick="closeOv();systemPrint()">דרך אנדרואיד</button></div>`:''}
    <button class="btn ghost block" style="margin-top:12px" onclick="closeOv()">סגור</button>`;
  }
@@ -1279,7 +1304,7 @@ function manualStep(){
   <button class="btn block" style="margin-top:12px" onclick="printSide2()">${ic('printer','sm')}הדפס צד ב׳</button>
   <button class="btn ghost block" style="margin-top:10px" onclick="S.manual=null;closeOv()">סיום בלי צד ב׳</button>`;
 }
-function closeOv(){$('ov').classList.remove('on');S.job=null;S.ovClosable=true;updateBack()}
+function closeOv(){$('ov').classList.remove('on');S.job=null;S.ovClosable=true;updateBack();renderResume()}
 
 /* ---------- טקסט ---------- */
 function textOpen(append){

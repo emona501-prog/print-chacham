@@ -263,8 +263,13 @@ final class PrintJob {
     int version = 0x0200;
 
     /** הכנה, שליחה ומעקב. רץ ברקע. */
-    void run(Doc doc, Settings s, String printerUri, File work, Listener l) {
+    void run(Doc doc, Settings s, String printerUri, File work, Listener l0) {
         uri = printerUri;
+        // כל עדכון נושא כמה דפים כבר יצאו – כדי שאפשר יהיה להמשיך משם
+        final Listener l = st -> {
+            try { st.put("printed", printedTo); st.put("total", totalSheets); } catch (Exception ignored) {}
+            l0.update(st);
+        };
         File file = new File(work, "job.bin");
         try {
             say(l, "connect", "מתחבר למדפסת…", 0);
@@ -281,8 +286,10 @@ final class PrintJob {
             final int total = seq.size();
             // המדפסת מדפיסה תמיד את הדף הראשון של עבודה – לכן כל דף נשלח כעבודה קטנה משלו
             final int batch = pdf ? total : (s.duplex.equals("long") || s.duplex.equals("short") ? 2 : 1);
-            final int chunks = (total + batch - 1) / batch;
+            final int skip = s.skip > 0 && s.skip < total ? s.skip : 0;
+            final int chunks = (total - skip + batch - 1) / batch;
             totalSheets = total;
+            printedTo = skip;
             // הדפסה קודמת שנקטעה עלולה לתפוס את המדפסת – מבטלים אותה לפני ששולחים
             List<Integer> old = Ipp.ourOpenJobs(uri, version);
             if (!old.isEmpty()) {
@@ -292,7 +299,7 @@ final class PrintJob {
             }
             if (cancelled) { say(l, "cancelled", "ההדפסה בוטלה", 0); return; }
             for (int ci0 = 0; ci0 < chunks; ci0++) {
-                final int ci = ci0, from = ci * batch, to = Math.min(total, from + batch);
+                final int ci = ci0, from = skip + ci * batch, to = Math.min(total, from + batch);
                 List<Integer> part = seq.subList(from, to);
                 say(l, "prepare", chunks > 1 ? "מכין דפים " + (from + 1) + "–" + to + " מתוך " + total : "מכין את הדפים…", 0);
                 Progress p = (d, t) -> say(l, "prepare", "מכין דף " + (from + d) + " מתוך " + total, d * 100 / t);

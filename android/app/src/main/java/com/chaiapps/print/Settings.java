@@ -34,6 +34,8 @@ final class Settings {
     boolean flipBack = false;           // דו-צדדי ידני: הצד השני מסובב ב-180°
     String duplex = "none";             // none / long / short / manual
     int manualSide = 1;
+    /** המשך הדפסה: כמה דפי נייר כבר יצאו ולא צריך להדפיס שוב */
+    int skip = 0;
     boolean manualReverse = true;
     boolean reverse = false;
     String jobName = "מסמך";
@@ -97,6 +99,7 @@ final class Settings {
             s.quality = Math.max(3, Math.min(5, o.optInt("quality", 4)));
             s.duplex = o.optString("duplex", "none");
             s.manualSide = o.optInt("manualSide", 1);
+            s.skip = Math.max(0, o.optInt("skip", 0));
             s.manualReverse = o.optBoolean("manualReverse", true);
             s.reverse = o.optBoolean("reverse", false);
             s.jobName = o.optString("jobName", "מסמך");
