@@ -290,15 +290,50 @@ final class PrintJob {
             for (int attempt = 0; attempt < 6; attempt++) {
                 boolean minimal = resp != null && (resp.status == 0x040B || resp.status == 0x0400);
                 final int pages = seq.size();
+                // אחרי שהכל נשלח, המדפסת לפעמים לא עונה עד שהיא מסיימת – בינתיים מראים מה קורה בה (נייר, תקיעה, מכסה)
+                final boolean[] sentAll = {false}, waiting = {true};
+                final String puri = uri;
+                Thread poll = new Thread(() -> {
+                    try {
+                        while (waiting[0]) {
+                            Thread.sleep(4000);
+                            if (!waiting[0] || !sentAll[0]) continue;
+                            try {
+                                Ipp.Resp p = Ipp.getPrinterAttributes(puri, 5000, "printer-state", "printer-state-reasons");
+                                JSONObject o = new JSONObject();
+                                int st = p.firstInt(Ipp.G_PRINTER, "printer-state", 0);
+                                o.put("stage", "send");
+                                o.put("pct", 100);
+                                o.put("waitEnd", true);
+                                o.put("reasons", android.text.TextUtils.join(",", strs(p.merged(Ipp.G_PRINTER), "printer-state-reasons")));
+                                o.put("msg", st == 5 ? "המדפסת עצרה" : st == 3 ? "הכל נשלח – המדפסת סיימה להדפיס" : "הכל נשלח, המדפסת מדפיסה…");
+                                if (waiting[0]) emitJson(l, o);
+                            } catch (Exception e) {
+                                JSONObject o = new JSONObject();
+                                o.put("stage", "send"); o.put("pct", 100); o.put("waitEnd", true);
+                                o.put("msg", "הכל נשלח – אין כרגע קשר עם המדפסת");
+                                if (waiting[0]) emitJson(l, o);
+                            }
+                        }
+                    } catch (Exception ignored) {}
+                });
+                poll.setDaemon(true);
+                poll.start();
+                try {
                 resp = Ipp.send(uri, request(uri, s, c, c.format, minimal).bytes(), file, 300000, new Ipp.Upload() {
                     public void at(long sent, long total) {
                         int pct = (int) (sent * 100 / Math.max(1, total));
+                        if (pct >= 100) sentAll[0] = true;
                         String m = pct >= 100 ? "הכל נשלח, המדפסת מסיימת…"
                                 : "שולח למדפסת… " + pct + "%" + (pages > 1 ? " (בערך דף " + Math.min(pages, 1 + (int) ((long) pct * pages / 100)) + " מתוך " + pages + ")" : "");
                         say(l, "send", m, pct);
                     }
                     public boolean abort() { return cancelled; }
                 });
+                } finally {
+                    waiting[0] = false;
+                    poll.interrupt();
+                }
                 if (resp.status == 0x0507 || resp.status == 0x0502) { // עסוקה
                     say(l, "send", "המדפסת עסוקה, מנסה שוב…", 0);
                     Thread.sleep(4000);
