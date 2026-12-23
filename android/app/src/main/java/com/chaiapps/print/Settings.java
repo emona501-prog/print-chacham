@@ -12,7 +12,10 @@ final class Settings {
     String orientation = "auto";        // auto / portrait / landscape
     int nup = 1;
     boolean repeat = false;
-    boolean frontBack = false;          // קובץ א' מקדימה, קובץ ב' מאחור
+    boolean frontBack = false;
+    /** יצירת קונטרס מקופל מקובץ רגיל: 2 עמודי A5 בכל צד של A4 לרוחב */
+    boolean makeBooklet = false;
+    boolean bkLtr = false; // קונטרס שנפתח משמאל          // קובץ א' מקדימה, קובץ ב' מאחור
     boolean fbSwap = false;             // החלפה: השני מקדימה
     float rot = 0;                      // סיבוב התוכן במעלות (עם כיוון השעון)
     float offX = 0, offY = 0;           // הזזת התוכן, כחלק מרוחב/גובה הדף
@@ -65,6 +68,8 @@ final class Settings {
             s.nup = Math.max(1, Math.min(100, o.optInt("nup", 1)));
             s.repeat = o.optBoolean("repeat", false) && s.nup > 1;
             s.frontBack = o.optBoolean("frontBack", false);
+            s.makeBooklet = o.optBoolean("makeBooklet", false);
+            s.bkLtr = o.optBoolean("bkLtr", false);
             s.fbSwap = o.optBoolean("fbSwap", false);
             s.fbBackRev = o.optBoolean("fbBackRev", false);
             s.rot = (float) o.optDouble("rot", 0);

@@ -103,6 +103,7 @@ final class Layout {
     private void build() {
         int[] pg = s.pages;
         if (pg.length == 0) return;
+        if (s.makeBooklet && !s.frontBack) { buildBooklet(pg); return; }
         if (s.frontBack && !s.duplex.equals("none")) {
             // הקובץ של העמוד הראשון שנבחר = צד קדמי; כל השאר = צד אחורי
             int first = doc.pages.get(pg[0]).srcIndex;
@@ -148,6 +149,35 @@ final class Layout {
             }
         }
         buildFor(pg);
+    }
+
+    /**
+     * קונטרס מקופל לפי התקן (PRINT-STANDARD.md): משלימים לכפולה של 4,
+     * ובדף k: צד א׳ = שמאל 2k+1, ימין m−2k · צד ב׳ = שמאל m−2k−1, ימין 2k+2.
+     * הדפים נבנים בזוגות: צד א׳ ואחריו צד ב׳ של אותו דף נייר.
+     */
+    private void buildBooklet(int[] pg) {
+        int n = pg.length, mm = ((n + 3) / 4) * 4;
+        boolean land = wp < hp;               // A4 לעומד → מסובבים לרוחב
+        float wl = Math.max(wp, hp), hl = Math.min(wp, hp);
+        float m = mm2pt(s.margin), half = wl / 2;
+        for (int k = 0; k < mm / 4; k++) {
+            int[][] sides = {{2 * k + 1, mm - 2 * k}, {mm - 2 * k - 1, 2 * k + 2}};
+            for (int[] sd : sides) {
+                Sheet sh = new Sheet();
+                sh.landscape = land;
+                for (int h = 0; h < 2; h++) {
+                    int num = s.bkLtr ? sd[1 - h] : sd[h];
+                    if (num < 1 || num > n) continue; // עמוד ריק להשלמה
+                    Cell c = new Cell();
+                    c.page = pg[num - 1];
+                    float x0 = h == 0 ? m : half + m, x1 = h == 0 ? half - m : wl - m;
+                    c.rect = new RectF(x0, m, x1, hl - m);
+                    sh.cells.add(c);
+                }
+                sheets.add(sh);
+            }
+        }
     }
 
     private static int[] toArr(List<Integer> l) {
