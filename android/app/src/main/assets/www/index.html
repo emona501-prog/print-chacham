@@ -148,6 +148,15 @@ textarea{width:100%;min-height:200px;border:1.5px solid var(--line);border-radiu
 .fb{background:#F5F8FF;border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:10px}
 .fb.on{border-color:var(--navy)}
 .sideTag{display:inline-block;background:var(--navy);color:#fff;font-size:11.5px;font-weight:700;border-radius:8px;padding:1px 8px;margin-bottom:3px}
+#zoom{position:fixed;inset:0;z-index:26;background:#2B2A27;color:#EDE8DC;display:none;flex-direction:column}
+#zoom.on{display:flex}
+#zoom .zTop{display:flex;align-items:center;gap:10px;padding:12px 14px}#zoom .zTop b{font-size:17px;white-space:nowrap}#zoom .zTop .tiny{color:#B9B3A4;flex:1;text-align:left}
+#zoom .zStage{flex:1;position:relative;overflow:hidden;touch-action:none;min-height:0}
+#zoom .zStage img{position:absolute;left:0;top:0;transform-origin:0 0;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:none;user-select:none;-webkit-user-drag:none}
+#zoom .zBar{display:flex;justify-content:center;gap:14px;padding:10px 14px 16px}
+#zoom .bkBtn{width:48px;height:48px;border-radius:14px;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center}
+.zoomBtn{position:absolute;bottom:8px;left:44px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.95);color:var(--navy);display:grid;place-items:center;box-shadow:0 2px 10px rgba(0,0,0,.18);z-index:3}
+body.has-doc .zoomBtn{display:grid}body:not(.has-doc) .zoomBtn{display:none}
 #book{position:fixed;inset:0;z-index:25;background:#2B2A27;color:#EDE8DC;display:none;flex-direction:column}
 #book.on{display:flex}
 #book .bkTop{display:flex;align-items:center;gap:10px;padding:12px 14px}
@@ -300,6 +309,7 @@ body.panel-mini #top{display:none}
         <div class="stage" id="pvStage"><span class="spin dk"></span></div>
         <button class="nav" id="pvNext" onclick="sheetGo(1)"></button>
         <div class="pvBadge" id="pvBadge"></div><div id="cellHi"></div>
+        <button class="zoomBtn" id="zoomBtn" onclick="zoomOpen()" aria-label="הגדלה לקריאה"></button>
       </div>
       <div class="center muted" id="pvInfo"></div>
     </div>
@@ -482,6 +492,11 @@ body.panel-mini #top{display:none}
   <div class="bkBar"><button class="bkBtn" id="bkPrev" onclick="bookGo(-1)"></button><div class="lbl" id="bkLbl"></div><button class="bkBtn" id="bkNext" onclick="bookGo(1)"></button></div>
   <div class="bkOpts" id="bkOpts"></div>
 </div>
+<div id="zoom">
+  <div class="zTop"><button class="bkBtn" onclick="zoomClose()" aria-label="סגירה" id="zX"></button><b>קריאה מקרוב</b><span class="tiny" id="zInfo"></span></div>
+  <div class="zStage" id="zStage"><img id="zImg" alt=""></div>
+  <div class="zBar"><button class="bkBtn" id="zPrev" onclick="zoomGo(-1)"></button><button class="bkBtn" onclick="zoomBy(1/1.6)" aria-label="הקטנה" id="zOut"></button><button class="bkBtn" onclick="zoomBy(1.6)" aria-label="הגדלה" id="zIn"></button><button class="bkBtn" id="zNext" onclick="zoomGo(1)"></button></div>
+</div>
 <div class="toast" id="toast"></div>
 <div class="snack" id="snack"><span class="grow" id="snackT"></span><button id="snackB"></button></div>
 
@@ -523,7 +538,7 @@ function fillIcons(){
  for(const k in m){const e=document.getElementById(k);if(e)e.innerHTML=ic(m[k],'sm').replace('ic sm','ic'+(k.startsWith('n-')?'':' sm'))}
  $('pvNext').innerHTML=ic('left');$('pvPrev').innerHTML=ic('right');
  const t={'t-files':'file','t-pages':'pages','t-set':'sliders','t-rot':'rotate','t-share':'share'};for(const k in t)$(k).innerHTML=ic(t[k]);
- $('menuBtn').innerHTML=ic('more');document.querySelectorAll('.pclose').forEach(b=>b.innerHTML=ic('x','sm'));$('i-book').innerHTML=ic('book');
+ $('menuBtn').innerHTML=ic('more');document.querySelectorAll('.pclose').forEach(b=>b.innerHTML=ic('x','sm'));$('i-book').innerHTML=ic('book');$('zoomBtn').innerHTML=ic('search');$('zX').innerHTML=ic('x');$('zPrev').innerHTML=ic('right');$('zNext').innerHTML=ic('left');$('zIn').innerHTML=ic('plus');$('zOut').innerHTML='<b style="font-size:26px;line-height:1">−</b>';initZoom();
 }
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -699,6 +714,55 @@ function bookOpen(){
  Native.booklet(payload(),Math.min(1600,Math.round(innerWidth*(devicePixelRatio||2)*1.1)),BK.tag);
 }
 function bookClose(){BK.open=false;$('book').classList.remove('on')}
+/* ---------- זכוכית מגדלת: קריאה מקרוב של הדף שבתצוגה ---------- */
+const ZM={open:false,tag:0,s:1,x:0,y:0,w:0,h:0,sheet:0};
+function zoomOpen(){
+ if(!S.doc||!S.sheets)return;
+ ZM.open=true;ZM.sheet=S.sheet;$('zoom').classList.add('on');
+ const low=$('pvStage').querySelector('img');if(low){$('zImg').src=low.src}
+ $('zImg').onload=()=>{if(!ZM.w||ZM.fresh){zoomFit();ZM.fresh=false}};ZM.fresh=true;
+ zoomLoad();
+}
+function zoomLoad(){
+ ZM.fresh=true;$('zInfo').textContent='דף '+(ZM.sheet+1)+' מתוך '+S.sheets+' · טוען חדות…';
+ $('zPrev').disabled=ZM.sheet<=0;$('zNext').disabled=ZM.sheet>=S.sheets-1;
+ Native.zoomSheet(payload(),ZM.sheet,2600,++ZM.tag);
+}
+function zoomClose(){ZM.open=false;$('zoom').classList.remove('on')}
+function zoomGo(d){const n=ZM.sheet+d;if(n<0||n>=S.sheets)return;ZM.sheet=n;S.sheet=n;preview();zoomLoad()}
+function zoomFit(){
+ const st=$('zStage'),im=$('zImg');if(!im.naturalWidth)return;
+ ZM.w=im.naturalWidth;ZM.h=im.naturalHeight;
+ const k=Math.min((st.clientWidth-16)/ZM.w,(st.clientHeight-16)/ZM.h);ZM.min=k;ZM.s=k;
+ ZM.x=(st.clientWidth-ZM.w*k)/2;ZM.y=(st.clientHeight-ZM.h*k)/2;zoomApply();
+}
+function zoomClamp(){
+ const st=$('zStage'),W=ZM.w*ZM.s,H=ZM.h*ZM.s,cw=st.clientWidth,ch=st.clientHeight;
+ ZM.x=W<=cw?(cw-W)/2:Math.min(0,Math.max(cw-W,ZM.x));ZM.y=H<=ch?(ch-H)/2:Math.min(0,Math.max(ch-H,ZM.y));
+}
+function zoomApply(){zoomClamp();$('zImg').style.transform=`translate(${ZM.x}px,${ZM.y}px) scale(${ZM.s})`}
+function zoomAt(f,cx,cy){
+ const ns=Math.max(ZM.min||.1,Math.min((ZM.min||.1)*8,ZM.s*f));f=ns/ZM.s;
+ ZM.x=cx-(cx-ZM.x)*f;ZM.y=cy-(cy-ZM.y)*f;ZM.s=ns;zoomApply();
+}
+function zoomBy(f){const st=$('zStage');zoomAt(f,st.clientWidth/2,st.clientHeight/2)}
+function initZoom(){
+ const st=$('zStage');let g=null,lastTap=0;
+ const pts=e=>[...e.touches].map(t=>{const r=st.getBoundingClientRect();return{x:t.clientX-r.left,y:t.clientY-r.top}});
+ st.addEventListener('touchstart',e=>{const p=pts(e);
+  if(p.length===1){const now=Date.now();if(now-lastTap<300){zoomAt(ZM.s>(ZM.min||1)*1.3?(ZM.min/ZM.s):2.5,p[0].x,p[0].y);lastTap=0;g=null;return}lastTap=now;g={m:1,x:p[0].x,y:p[0].y}}
+  else if(p.length>=2){g={m:2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),cx:(p[0].x+p[1].x)/2,cy:(p[0].y+p[1].y)/2}}
+ },{passive:true});
+ st.addEventListener('touchmove',e=>{if(!g)return;const p=pts(e);e.preventDefault();
+  if(g.m===1&&p.length===1){ZM.x+=p[0].x-g.x;ZM.y+=p[0].y-g.y;g.x=p[0].x;g.y=p[0].y;zoomApply()}
+  else if(p.length>=2){const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y),cx=(p[0].x+p[1].x)/2,cy=(p[0].y+p[1].y)/2;
+   if(g.m!==2){g={m:2,d,cx,cy};return}
+   ZM.x+=cx-g.cx;ZM.y+=cy-g.cy;zoomAt(d/g.d,cx,cy);g.d=d;g.cx=cx;g.cy=cy}
+ },{passive:false});
+ st.addEventListener('touchend',e=>{if(!e.touches.length)g=null;else if(e.touches.length===1){const p=pts(e);g={m:1,x:p[0].x,y:p[0].y}}});
+ st.addEventListener('wheel',e=>{e.preventDefault();const r=st.getBoundingClientRect();zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+ window.addEventListener('resize',()=>{if(ZM.open)zoomFit()});
+}
 /* קונטרס מקופל מקובץ רגיל: כל 2 עמודים על חצי A4 (בגודל A5), בסדר שאחרי קיפול באמצע יוצאת חוברת */
 function bookTool(){
  if(looksBooklet()){bookOpen();return}
@@ -1428,6 +1492,12 @@ const App={
     $('bkStage').innerHTML=`<div class="bkLoad"><span class="spin"></span><div style="margin-top:10px">מכין את הקונטרס… ${Object.keys(BK.imgs).length}/${BK.need||'?'}</div></div>`;
     if(Object.keys(BK.imgs).length>=BK.need)bookBuild();
     break;
+   case 'zoomImg':
+    if(!ZM.open||d.tag!==ZM.tag)return;
+    {const im=$('zImg'),keep=ZM.w&&!ZM.fresh?{s:ZM.s*ZM.w,x:ZM.x,y:ZM.y}:null;im.onload=()=>{const ow=ZM.w;ZM.w=im.naturalWidth;ZM.h=im.naturalHeight;if(ZM.fresh||!ow){zoomFit();ZM.fresh=false}else{ZM.s=ZM.s*ow/ZM.w;ZM.min=ZM.min*ow/ZM.w;zoomApply()}};im.src=d.src}
+    $('zInfo').textContent='דף '+(d.sheet+1)+' מתוך '+S.sheets+' · צבטו או לחצו פעמיים להגדלה';
+    break;
+   case 'zoomError':$('zInfo').textContent='לא הצלחתי להכין תמונה חדה';break;
    case 'bookletError':$('bkStage').innerHTML='<div class="bkLoad">הדפדוף נכשל</div>';break;
    case 'preview':
     if(d.seq!==S.pvSeq)return;
@@ -1484,6 +1554,7 @@ const App={
   }
  },
  back(){
+  if(ZM.open){zoomClose();return true}
   if(BK.open){bookClose();return true}
   if($('ov').classList.contains('on')){if(S.ovClosable)closeOv();return true}
   if(S.panel){closePanel();return true}

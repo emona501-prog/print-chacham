@@ -627,6 +627,30 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** זכוכית מגדלת: תמונה חדה של דף אחד, כדי לקרוא מקרוב */
+        @JavascriptInterface
+        public void zoomSheet(String settings, int sheet, int width, int tag) {
+            final Doc d = doc;
+            if (d == null) return;
+            docExec.submit(() -> {
+                try {
+                    Settings s = Settings.parse(settings, d.pages.size());
+                    Layout lay = new Layout(d, s);
+                    if (lay.sheets.isEmpty()) return;
+                    int idx = Math.max(0, Math.min(sheet, lay.sheets.size() - 1));
+                    Bitmap b = lay.preview(idx, Math.max(600, Math.min(3000, width)));
+                    JSONObject o = new JSONObject();
+                    o.put("tag", tag);
+                    o.put("sheet", idx);
+                    o.put("src", b64(b, 88));
+                    b.recycle();
+                    emit("zoomImg", o.toString());
+                } catch (Throwable e) {
+                    emitErr("zoomError", String.valueOf(e.getMessage()));
+                }
+            });
+        }
+
         /** דפדוף בקונטרס: זוגות פנים/גב + תמונה ישרה של כל דף */
         @JavascriptInterface
         public void booklet(String settings, int width, int tag) {
