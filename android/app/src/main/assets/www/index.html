@@ -224,9 +224,9 @@ body.panel-half #stageWrap{padding-top:8px}
 #pvCard .pv .nav{background:transparent;color:var(--ink);width:36px;height:60px;flex:none}
 #pvCard .pv .nav:disabled{opacity:.15}
 #pvInfo{padding:4px 10px 2px;font-size:13px;min-height:22px}
-#tools{display:none;justify-content:space-around;padding:4px 8px 2px}
-.tool{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 8px;min-width:62px;color:var(--ink);border-radius:14px}
-.tool em{font-style:normal;font-size:11.5px;color:var(--soft);font-weight:600;white-space:nowrap}
+#tools{display:none;justify-content:space-around;padding:4px 4px 2px;gap:2px}
+.tool{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;flex:1 1 0;min-width:0;color:var(--ink);border-radius:14px}
+.tool em{font-style:normal;font-size:11.5px;color:var(--soft);font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .tool:active{background:rgba(30,64,124,.08)}
 .dock{position:static;background:none;padding:6px 14px calc(12px + env(safe-area-inset-bottom));display:none}
 .dock .btn{min-height:54px;font-size:17px;border-radius:999px;box-shadow:none}
@@ -1168,8 +1168,8 @@ function renderTools(){
  if(s.darkness<0)parts.push('חיסכון');
  q.innerHTML=parts.map(x=>`<b>${esc(x)}</b>`).join('<span>·</span>')+ic('down');
  if(S.doc){const n=S.doc.pages.length,f=fileCount();
-  $('tl-files').textContent=f>1?f+' קבצים':'קבצים';
-  $('tl-pages').textContent=S.sel.length===n?(n+' עמודים'):(S.sel.length+' מתוך '+n);}
+  $('tl-files').textContent=f>1?f+' קבצים':'קבצים';$('tl-files').parentNode.title=$('tl-files').textContent;
+  $('tl-pages').textContent=S.sel.length===n?(n+' עמ׳'):(S.sel.length+'/'+n+' עמ׳');}
 }
 function selectPrinter(p,quiet){
  S.cur=p;LS.set('cur',p);S.info=null;S.caps=null;S.status='unknown';
