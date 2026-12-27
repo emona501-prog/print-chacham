@@ -42,4 +42,6 @@ android {
 
 dependencies {
     implementation 'androidx.core:core:1.13.1'
+    // סורק מסמכים: זיהוי קצוות הדף, יישור וחיתוך (Google ML Kit)
+    implementation 'com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1'
 }

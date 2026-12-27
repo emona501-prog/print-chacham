@@ -11,6 +11,7 @@ import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.graphics.pdf.PdfDocument;
 import android.net.Uri;
+import android.graphics.RectF;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.Handler;
@@ -73,6 +74,7 @@ public class MainActivity extends Activity {
     private Intent pendingIntent;
 
     private static final int REQ_PICK = 41;
+    private static final int REQ_SCAN = 42;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -337,6 +339,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_SCAN) { scanResult(res, data); return; }
         if (req != REQ_PICK) return;
         if (res != RESULT_OK || data == null) { emit("pickCancel", "{}"); return; }
         List<Uri> uris = new ArrayList<>();
@@ -347,6 +350,134 @@ public class MainActivity extends Activity {
     }
 
     private boolean pickAppend = false;
+
+    // ---------- סורק ----------
+    private final List<File> scanFiles = new ArrayList<>();
+
+    private void startScan() {
+        try {
+            com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions o =
+                    new com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.Builder()
+                            .setGalleryImportAllowed(true)
+                            .setPageLimit(20)
+                            .setResultFormats(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                            .setScannerMode(com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+                            .build();
+            com.google.mlkit.vision.documentscanner.GmsDocumentScanning.getClient(o)
+                    .getStartScanIntent(this)
+                    .addOnSuccessListener(sender -> {
+                        try { startIntentSenderForResult(sender, REQ_SCAN, null, 0, 0, 0); }
+                        catch (Exception e) { emitErr("scanError", "לא הצלחתי לפתוח את הסורק"); }
+                    })
+                    .addOnFailureListener(e -> emitErr("scanError", "הסורק לא זמין בטלפון הזה. ודא ש\"שירותי Google Play\" מעודכנים"));
+        } catch (Throwable e) {
+            emitErr("scanError", "הסורק לא זמין בטלפון הזה");
+        }
+    }
+
+    private void scanResult(int res, Intent data) {
+        if (res != RESULT_OK || data == null) { emit("scanCancel", "{}"); return; }
+        try {
+            com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult r =
+                    com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.fromActivityResultIntent(data);
+            if (r == null || r.getPages() == null || r.getPages().isEmpty()) { emit("scanCancel", "{}"); return; }
+            File dir = new File(getCacheDir(), "scan");
+            if (!dir.exists()) dir.mkdirs();
+            for (File f : dir.listFiles() == null ? new File[0] : dir.listFiles()) if (f.getName().startsWith("p")) f.delete();
+            scanFiles.clear();
+            org.json.JSONArray pages = new org.json.JSONArray();
+            int k = 0;
+            for (com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult.Page p : r.getPages()) {
+                File f = new File(dir, "p" + (k++) + ".jpg");
+                try (java.io.InputStream in = getContentResolver().openInputStream(p.getImageUri());
+                     java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                }
+                android.graphics.BitmapFactory.Options bo = new android.graphics.BitmapFactory.Options();
+                bo.inJustDecodeBounds = true;
+                android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), bo);
+                scanFiles.add(f);
+                pages.put(new org.json.JSONArray().put(bo.outWidth).put(bo.outHeight));
+            }
+            JSONObject o = new JSONObject();
+            o.put("pages", pages);
+            emit("scanned", o.toString());
+        } catch (Exception e) {
+            emitErr("scanError", "לא הצלחתי לקרוא את הסריקה");
+        }
+    }
+
+    /** בונה מהסריקות קובץ PDF בגודל A4, כשכל סריקה בגודל האמיתי שלה (או מותאמת לדף) */
+    private void scanBuild(String json) {
+        final List<File> fs = new ArrayList<>(scanFiles);
+        if (fs.isEmpty()) return;
+        docExec.submit(() -> {
+            android.graphics.pdf.PdfDocument pdf = new android.graphics.pdf.PdfDocument();
+            try {
+                JSONObject o = new JSONObject(json);
+                String type = o.optString("type", "fit");
+                float mm = 72f / 25.4f, PW = 595.28f, PH = 841.89f;
+                float wmm = (float) o.optDouble("w", 0), hmm = (float) o.optDouble("h", 0);
+                boolean both = o.optBoolean("both", false), append = o.optBoolean("append", false);
+                android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG | android.graphics.Paint.ANTI_ALIAS_FLAG);
+                int i = 0, no = 1;
+                while (i < fs.size()) {
+                    android.graphics.pdf.PdfDocument.Page pg = pdf.startPage(new android.graphics.pdf.PdfDocument.PageInfo.Builder(595, 842, no++).create());
+                    Canvas c = pg.getCanvas();
+                    if (type.equals("fit") || wmm <= 0 || hmm <= 0) {
+                        Bitmap b = scanBitmap(fs.get(i++), 2600);
+                        float m = 8 * mm, k = Math.min((PW - 2 * m) / b.getWidth(), (PH - 2 * m) / b.getHeight());
+                        float w = b.getWidth() * k, h = b.getHeight() * k;
+                        c.drawBitmap(b, null, new RectF((PW - w) / 2, (PH - h) / 2, (PW + w) / 2, (PH + h) / 2), paint);
+                        b.recycle();
+                    } else {
+                        float tw = wmm * mm, th = hmm * mm;
+                        int per = both && (2 * Math.min(tw, th) + 12 * mm + 40 * mm <= PH) && Math.max(tw, th) <= PW ? 2 : 1;
+                        float y = per == 2 ? 25 * mm : (th >= PH - 1 ? 0 : 20 * mm);
+                        for (int k = 0; k < per && i < fs.size(); k++) {
+                            File f = fs.get(i++);
+                            Bitmap b = scanBitmap(f, Math.round(Math.max(tw, th) / 72f * 300f));
+                            float w = tw, h = th;
+                            boolean imgLand = b.getWidth() > b.getHeight();
+                            if (imgLand != (w > h)) { float t = w; w = h; h = t; } // לפי כיוון הסריקה
+                            if (w > PW) { float s2 = PW / w; w *= s2; h *= s2; }
+                            if (h > PH) { float s2 = PH / h; w *= s2; h *= s2; }
+                            float x = (PW - w) / 2;
+                            float yy = per == 1 && h >= PH - 1 ? 0 : y;
+                            if (per == 1 && h < PH - 1 && h > PH - 40 * mm) yy = (PH - h) / 2;
+                            c.drawBitmap(b, null, new RectF(x, yy, x + w, yy + h), paint);
+                            b.recycle();
+                            y = yy + h + 12 * mm;
+                        }
+                    }
+                    pdf.finishPage(pg);
+                }
+                java.text.SimpleDateFormat df = new java.text.SimpleDateFormat("dd.MM HH-mm", java.util.Locale.US);
+                File out = new File(new File(getCacheDir(), "scan"), "סריקה " + df.format(new java.util.Date()) + ".pdf");
+                try (java.io.FileOutputStream fo = new java.io.FileOutputStream(out)) { pdf.writeTo(fo); }
+                pdf.close();
+                List<Uri> l = new ArrayList<>();
+                l.add(Uri.fromFile(out));
+                openUris(l, append);
+            } catch (Throwable e) {
+                try { pdf.close(); } catch (Exception ignored) {}
+                emitErr("docError", "לא הצלחתי להכין את הסריקה");
+            }
+        });
+    }
+
+    private static Bitmap scanBitmap(File f, int maxSide) {
+        android.graphics.BitmapFactory.Options bo = new android.graphics.BitmapFactory.Options();
+        bo.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), bo);
+        int s = 1;
+        while (Math.max(bo.outWidth, bo.outHeight) / (s * 2) >= maxSide) s *= 2;
+        bo = new android.graphics.BitmapFactory.Options();
+        bo.inSampleSize = s;
+        return android.graphics.BitmapFactory.decodeFile(f.getAbsolutePath(), bo);
+    }
 
     // ---------- חיבור ישיר (Wi-Fi Direct) ----------
 
@@ -698,6 +829,12 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void directStop() { Direct.stop(MainActivity.this); }
+
+        @JavascriptInterface
+        public void scan() { main.post(MainActivity.this::startScan); }
+
+        @JavascriptInterface
+        public void scanBuild(String json) { MainActivity.this.scanBuild(json); }
 
         @JavascriptInterface
         public void probe(String host) {

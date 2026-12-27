@@ -287,6 +287,7 @@ body.panel-mini #top{display:none}
 .panel .set.inline .lbl{margin:0}
 .panel .set.inline .tog{width:100%}
 .resume{display:block;background:#FFF6E5;border:1px solid #F0D9A8;border-radius:14px;padding:8px 10px;margin-bottom:8px;font-size:13px;color:#6B4E16}.resume .rtxt{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.resume .rrow2{display:flex;align-items:center;gap:8px}.resume .btn.sm{flex:1;width:auto;padding:9px 12px;font-size:15px;min-height:0}.resume .iconbtn{width:32px;height:32px;min-width:32px;border-radius:50%;border:0;background:#F3E3BF;color:#6B4E16;font-size:18px;display:grid;place-items:center;padding:0}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.opt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-size:14px}.opt.on{border-color:var(--navy);background:#EEF2FA}
 </style>
 </head>
 <body>
@@ -515,6 +516,7 @@ const P={
  book:'<path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V4.5c-3-.5-6 0-8 1.5z"/><path d="M12 6v14.5"/>',
  printer:'<path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="9" rx="2"/><path d="M6 14h12v7H6z"/><circle cx="17" cy="12" r=".6" fill="currentColor"/>',
  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+ scan:'<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/>',
  upload:'<path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>',
  pages:'<rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/>',
  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -1048,6 +1050,7 @@ function renderFile(){
   f.innerHTML='';
   $('fileEmpty').innerHTML=`<div class="big">${ic('upload','lg')}</div><h2>מה מדפיסים?</h2><div class="muted">PDF, תמונות או טקסט</div>
    <div class="two"><button class="btn" onclick="pick(false)">${ic('file','sm')}בחירת קובץ</button><button class="btn sec" onclick="textOpen()">${ic('text','sm')}כתיבת טקסט</button></div>
+   <button class="btn sec" style="width:100%;max-width:340px;margin-top:10px" onclick="scanStart(false)">${ic('scan','sm')}סריקה במצלמה</button>
    <div class="tiny" style="margin-top:16px">או מכל אפליקציה: "שיתוף" ← הדפסה חכמה</div>
    <button class="more" id="projHint" style="display:none;margin-top:10px" onclick="panel('projects')"></button>`;
   setTimeout(projHint,300);
@@ -1060,6 +1063,7 @@ function renderFile(){
   <div class="files" id="fileList">${groups.map((g,i)=>g?`<div class="fi" data-src="${i}">${list.length>1?`<span class="grip" aria-label="גרירה לשינוי הסדר">${ic('grip','sm')}</span>`:''}<div class="pic" onclick="fileInfo(${i})">${ic(/\.(jpe?g|png|webp|heic|gif)$/i.test(g.label)?'image':'file','sm')}</div><div class="grow" onclick="fileInfo(${i})">${list.length>1&&S.set.frontBack?`<span class="sideTag">${(i===firstSrc())!==!!S.set.fbSwap?'צד א׳ – מקדימה':'צד ב׳ – מאחור'}</span>`:''}<b class="ell" style="display:block;font-size:15px">${esc(g.label)}</b><span class="tiny">${g.count} ${g.count===1?'עמוד':'עמודים'} · ${ic('info','xs')} פרטים</span></div>${list.length>1?`<button class="xbtn" onclick="Native.removeSource(${i})" aria-label="הסר">${ic('x','sm')}</button>`:''}</div>`:'').join('')}</div>
   ${list.length>1?`<div class="tiny" style="margin-top:4px">לשינוי הסדר: גוררים את הקובץ בידית שבצד</div>`:''}
   ${list.length>1?`<div class="fb ${S.set.frontBack?'on':''}"><div class="tog" style="padding:0"><span><b>דו-צדדי: קובץ מקדימה, קובץ מאחור</b><br><span class="tiny">${S.set.frontBack?'הקובץ הראשון יודפס על צד א׳, והשני על הגב של אותם דפים':'למשל עלון: הקובץ הראשון בצד אחד, השני בגב'}</span></span><button class="sw ${S.set.frontBack?'on':''}" onclick="toggleFrontBack()"></button></div>${S.set.frontBack?`<button class="chip" style="margin-top:8px" onclick="S.set.fbSwap=!S.set.fbSwap;S.sheet=0;renderFile();changed()">${ic('flip','sm')} החלף צדדים</button>`:''}</div>`:''}
+  <button class="btn sec block" style="margin-top:10px" onclick="scanStart(true)">${ic('scan','sm')}הוסף סריקה</button>
   <div class="three"><button class="btn sec" onclick="pick(true)">${ic('plus','sm')}הוסף קובץ</button><button class="btn sec" onclick="textOpen(true)">${ic('text','sm')}הוסף טקסט</button><button class="btn red" onclick="clearAll()">${ic('x','sm')}נקה הכל</button></div>`;
  document.body.classList.add('has-doc');renderTools();
 }
@@ -1113,6 +1117,31 @@ function rangeTyped(){
  S.sel=[...out].sort((a,b)=>a-b);fbNormalize();updateSel();
 }
 function pick(append){Native.pick(!!append)}
+/* ---------- סורק: המצלמה מזהה את קצוות הדף, מיישרת וחותכת; הסריקה מודפסת בגודל האמיתי ---------- */
+const SCAN_TYPES=[['card','תעודת זהות / רישיון / כרטיס',85.6,54],['passport','דרכון (עמוד פתוח)',125,88],['a4','דף A4',210,297],['a5','דף A5',148,210],['custom','גודל אחר',0,0],['fit','התאם לדף',0,0]];
+function scanStart(append){S.scanAppend=!!append;Native.scan()}
+function scanSheet(pages){
+ S.scanPages=pages;const n=pages.length,r=pages[0]?Math.max(pages[0][0],pages[0][1])/Math.max(1,Math.min(pages[0][0],pages[0][1])):1.4;
+ S.scanType=(r>1.5&&r<1.7?'card':'a4');S.scanBoth=n===2;
+ S.ovClosable=true;scanRender();$('ov').classList.add('on');updateBack();
+}
+function scanRender(){
+ const n=S.scanPages.length,t=S.scanType,two=(t==='card'||t==='passport')&&n>1;
+ $('ovBody').innerHTML=`<div class="bigic">${ic('scan','lg')}</div><h2 class="center">מה סרקת?</h2>
+  <div class="muted center">${n===1?'סריקה אחת':n+' סריקות'} · כדי להדפיס בגודל האמיתי</div>
+  <div class="opts" style="margin-top:12px">${SCAN_TYPES.map(([k,l,w,h])=>`<button class="opt${t===k?' on':''}" onclick="S.scanType='${k}';scanRender()"><b>${l}</b>${w?`<span class="tiny">${w}×${h} מ"מ</span>`:k==='fit'?'<span class="tiny">מגדיל עד כל הדף</span>':'<span class="tiny">כותבים מידות</span>'}</button>`).join('')}</div>
+  ${t==='custom'?`<div class="two"><div><span class="tiny">רוחב (מ"מ)</span><input class="inp" id="scW" type="number" inputmode="decimal" value="${S.scanW||''}"></div><div><span class="tiny">גובה (מ"מ)</span><input class="inp" id="scH" type="number" inputmode="decimal" value="${S.scanH||''}"></div></div>`:''}
+  ${two?`<div class="tog" style="margin-top:10px"><span>כל שני צדדים באותו דף<br><span class="tiny">למשל צד קדמי ואחורי של תעודה, אחד מתחת לשני</span></span><button class="sw${S.scanBoth?' on':''}" onclick="S.scanBoth=!S.scanBoth;scanRender()"></button></div>`:''}
+  <button class="btn block" style="margin-top:14px" onclick="scanGo()">${ic('printer','sm')}המשך</button>
+  <button class="btn ghost block" style="margin-top:10px" onclick="closeOv();scanStart(S.scanAppend)">סרוק מחדש</button>`;
+}
+function scanGo(){
+ const t=SCAN_TYPES.find(x=>x[0]===S.scanType);let w=t[2],h=t[3];
+ if(S.scanType==='custom'){w=+$('scW').value;h=+$('scH').value;if(!(w>0&&h>0)){toast('כתוב רוחב וגובה במ"מ');return}S.scanW=w;S.scanH=h}
+ S.scanPending={fit:S.scanType==='fit'};closeOv();
+ Native.scanBuild(JSON.stringify({type:S.scanType,w,h,both:S.scanBoth&&(S.scanType==='card'||S.scanType==='passport'),append:S.scanAppend}));
+}
+
 function clearAll(){Native.clearDoc()}
 function snack(t,btn,fn,ms){const e=$('snack');$('snackT').textContent=t;const b=$('snackB');b.textContent=btn||'';b.style.display=btn?'':'none';b.onclick=()=>{e.classList.remove('on');fn&&fn()};e.classList.add('on');clearTimeout(e._h);e._h=setTimeout(()=>e.classList.remove('on'),ms||7000)}
 function updateBack(){$('backBtn').style.display=S.doc?'':'none'}
@@ -1463,6 +1492,7 @@ const App={
     else{S.sel=d.pages.map((_,i)=>i);S.set.makeBooklet=false;S.set.rot=0;S.set.offX=S.set.offY=0;S.set.cells={};S.cellSel=null}
     S.pendingReorder=null;
     closeOv();
+    if(S.scanPending){S.set.scale=S.scanPending.fit?'fit':'actual';S.set.nup=1;S.set.repeat=false;S.set.makeBooklet=false;S.set.frontBack=false;S.scanPending=null;toast('הסריקה מוכנה להדפסה'+(S.set.scale==='actual'?' בגודל אמיתי':''))}
     if(d.project){
      // פרויקט שמור: מחזירים את ההגדרות והעמודים שנבחרו
      const m=d.project;S.projId=m.id;S.projState=m.state||'draft';S.projPrintedAt=m.printedAt||0;S.projCreated=m.created||Date.now();
@@ -1479,6 +1509,9 @@ const App={
     break;
    case 'docError':if(!S.doc)renderFile();S.ovClosable=true;$('ovBody').innerHTML=`<div class="bigic bad">${ic('alert','lg')}</div><h2 class="center">לא ניתן לפתוח</h2><div class="center muted">${esc(d.msg)}</div><button class="btn block" style="margin-top:16px" onclick="closeOv()">הבנתי</button>`;$('ov').classList.add('on');updateBack();break;
    case 'pickCancel':renderFile();break;
+   case 'scanned':scanSheet(d.pages||[]);break;
+   case 'scanCancel':break;
+   case 'scanError':toast(d.msg,4000);break;
    case 'cleared':
     S.doc=null;S.sel=[];S.thumbs={};S.sheets=0;renderFile();tab('print');
     snack('הקבצים נוקו','החזר',()=>Native.restoreDoc());break;
