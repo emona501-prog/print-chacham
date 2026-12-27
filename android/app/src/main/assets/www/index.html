@@ -320,7 +320,7 @@ body.panel-mini #top{display:none}
     <button class="tool" onclick="panel('pages')"><span id="t-pages"></span><em id="tl-pages">עמודים</em></button>
     <button class="tool" onclick="panel('set')"><span id="t-set"></span><em>הגדרות</em></button>
     <button class="tool" onclick="panel('rot')"><span id="t-rot"></span><em>סיבוב</em></button>
-    <button class="tool" id="bkOffer" style="display:none" onclick="bookTool()"><span id="i-book"></span><em>קונטרס</em></button>
+    <button class="tool" id="bkOffer" onclick="bookTool()"><span id="i-book"></span><em>קונטרס</em></button>
     <button class="tool" onclick="panel('share')"><span id="t-share"></span><em>שיתוף</em></button>
   </div>
 
@@ -352,6 +352,8 @@ body.panel-mini #top{display:none}
         </div>
         <div class="tog" id="collateRow" style="margin-top:8px"><span>לפי סדר<br><span class="tiny">1,2,3 · 1,2,3 (כבוי: 1,1 · 2,2 · 3,3)</span></span><button class="sw on" id="sw-collate" onclick="sw('collate')"></button></div>
       </div>
+      <div class="set"><div class="tog" style="margin:0"><span><b>קונטרס מקופל A5</b><br><span class="tiny">2 עמודים בכל צד של A4 לרוחב, מקפלים באמצע ויוצאת חוברת</span></span><button class="sw" id="sw-booklet" onclick="S.set.makeBooklet?bookMake(false):bookTool()"></button></div></div>
+
 
       <div class="set"><span class="lbl">צבע</span>
         <div class="seg" id="seg-color"></div>
@@ -583,6 +585,7 @@ function toggleRepeat(){S.set.repeat=!S.set.repeat;if(S.set.repeat&&S.set.nup<2)
 
 function renderSettings(){
  const c=S.caps, s=S.set;
+ if($('sw-booklet'))$('sw-booklet').classList.toggle('on',!!s.makeBooklet);
  renderSegs();
  // צבע
  const colorOk=!c||c.color;
