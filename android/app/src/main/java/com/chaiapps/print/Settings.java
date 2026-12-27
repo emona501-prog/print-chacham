@@ -15,7 +15,9 @@ final class Settings {
     boolean frontBack = false;
     /** יצירת קונטרס מקופל מקובץ רגיל: 2 עמודי A5 בכל צד של A4 לרוחב */
     boolean makeBooklet = false;
-    boolean bkLtr = false; // קונטרס שנפתח משמאל          // קובץ א' מקדימה, קובץ ב' מאחור
+    boolean bkLtr = false; // קונטרס שנפתח משמאל
+    /** קונטרס: חיתוך השוליים הריקים של עמודי המקור, כדי שהטקסט ימלא את חצי הדף ויהיה גדול יותר */
+    boolean trim = true;          // קובץ א' מקדימה, קובץ ב' מאחור
     boolean fbSwap = false;             // החלפה: השני מקדימה
     float rot = 0;                      // סיבוב התוכן במעלות (עם כיוון השעון)
     float offX = 0, offY = 0;           // הזזת התוכן, כחלק מרוחב/גובה הדף
@@ -70,6 +72,7 @@ final class Settings {
             s.frontBack = o.optBoolean("frontBack", false);
             s.makeBooklet = o.optBoolean("makeBooklet", false);
             s.bkLtr = o.optBoolean("bkLtr", false);
+            s.trim = o.optBoolean("trim", true);
             s.fbSwap = o.optBoolean("fbSwap", false);
             s.fbBackRev = o.optBoolean("fbBackRev", false);
             s.rot = (float) o.optDouble("rot", 0);

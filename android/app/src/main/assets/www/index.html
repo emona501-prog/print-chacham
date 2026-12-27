@@ -784,7 +784,7 @@ function bookMake(on){
 }
 function bookOpts(){
  const two=S.set.frontBack&&fileCount()>1;
- $('bkOpts').innerHTML=(S.set.makeBooklet?`<button class="chip" onclick="bookMake(false)">בטל סידור כקונטרס</button>`:'')+`<button class="chip ${S.set.bkLtr?'':'on'}" onclick="bkSet('bkLtr',false)">ספר עברי (נפתח מימין)</button><button class="chip ${S.set.bkLtr?'on':''}" onclick="bkSet('bkLtr',true)">נפתח משמאל</button>`+
+ $('bkOpts').innerHTML=(S.set.makeBooklet?`<button class="chip${S.set.trim!==false?' on':''}" onclick="bkSet('trim',S.set.trim===false,true)">ניצול מלא של חצי הדף</button><button class="chip" onclick="bookMake(false)">בטל סידור כקונטרס</button>`:'')+`<button class="chip ${S.set.bkLtr?'':'on'}" onclick="bkSet('bkLtr',false)">ספר עברי (נפתח מימין)</button><button class="chip ${S.set.bkLtr?'on':''}" onclick="bkSet('bkLtr',true)">נפתח משמאל</button>`+
   (two?`<button class="chip ${S.set.fbBackRev?'on':''}" onclick="bkSet('fbBackRev',!S.set.fbBackRev,true)">הקובץ האחורי בסדר הפוך</button><button class="chip" onclick="bkSet('fbSwap',!S.set.fbSwap,true)">החלף צדדים</button>`:'')+
   `<div class="tiny" style="width:100%;text-align:center;color:#B9B3A4;margin-top:4px">${two?'אם העמודים יוצאים לא לפי הסדר – נסה "הקובץ האחורי בסדר הפוך". זה משפיע גם על ההדפסה.':'הדפים מסודרים לפי סדר הקובץ: דף 1 פנים, דף 2 הגב שלו, וכן הלאה.'}</div>`;
 }
@@ -1025,7 +1025,7 @@ function payload(extra){
   pages:S.sel.slice(),paperW:s.paperW,paperH:s.paperH,paperName:s.paper==='custom'?'':s.paper,mediaType:s.mediaType||'',
   orientation:s.orientation,nup:s.nup,repeat:!!s.repeat&&s.nup>1,rtl:s.rtl,border:s.border,scale:s.scale,scalePct:s.scalePct,margin:s.margin,
   copies:s.copies,collate:s.collate,color:!!s.color&&(!S.caps||S.caps.color),darkness:s.darkness,quality:s.quality,
-  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,makeBooklet:!!s.makeBooklet&&!(s.frontBack&&fileCount()>1),bkLtr:!!s.bkLtr,fbSwap:!!s.fbSwap,rot:s.rot||0,offX:s.offX||0,offY:s.offY||0,cells:cellsPayload(),fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
+  duplex:s.duplex,frontBack:!!s.frontBack&&fileCount()>1,makeBooklet:!!s.makeBooklet&&!(s.frontBack&&fileCount()>1),bkLtr:!!s.bkLtr,trim:s.trim!==false,fbSwap:!!s.fbSwap,rot:s.rot||0,offX:s.offX||0,offY:s.offY||0,cells:cellsPayload(),fbBackRev:!!s.fbBackRev,flipBack:!!s.flipBack,manualSide:1,manualReverse:s.manualReverse,reverse:s.reverse,jobName:S.doc?S.doc.name:'מסמך'},extra||{}));
 }
 let pvTimer=0;
 function changed(){projSaveSoon();LS.set('last',S.set);clearTimeout(pvTimer);pvTimer=setTimeout(preview,220);updateDock()}

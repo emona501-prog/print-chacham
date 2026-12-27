@@ -45,6 +45,37 @@ final class Doc {
         int lineStart, lineEnd; // לטקסט
         String label;     // שם הקובץ שממנו הגיע
         int srcIndex;     // מספר הקובץ ברשימה
+        float[] cb;       // מלבן התוכן (שברים 0..1: שמאל, למעלה, ימין, למטה) – מחושב פעם אחת
+    }
+
+    /** מלבן התוכן של עמוד: איפה יש דיו בפועל, בלי השוליים הלבנים. */
+    synchronized float[] contentBox(int idx) {
+        Page p = pages.get(idx);
+        if (p.cb != null) return p.cb;
+        float[] r = {0, 0, 1, 1};
+        try {
+            int W = 220, H = Math.max(1, Math.round(W * p.h / p.w));
+            Bitmap b = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+            b.eraseColor(0xFFFFFFFF);
+            Canvas cv = new Canvas(b);
+            Matrix m = new Matrix();
+            m.postScale(W / p.w, W / p.w);
+            draw(idx, b, cv, m, new Rect(0, 0, W, H), false);
+            int[] px = new int[W * H];
+            b.getPixels(px, 0, W, 0, 0, W, H);
+            b.recycle();
+            int x0 = W, y0 = H, x1 = -1, y1 = -1;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++) {
+                    int c = px[y * W + x];
+                    int g = (((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255)) / 3;
+                    if (g < 225) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+                }
+            if (x1 >= x0 && y1 >= y0) r = new float[]{x0 / (float) W, y0 / (float) H, (x1 + 1) / (float) W, (y1 + 1) / (float) H};
+            else r = null; // עמוד ריק
+        } catch (Throwable ignored) {}
+        p.cb = r == null ? new float[]{-1, -1, -1, -1} : r;
+        return p.cb;
     }
 
     static final class PdfSrc {

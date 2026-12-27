@@ -160,7 +160,9 @@ final class Layout {
         int n = pg.length, mm = ((n + 3) / 4) * 4;
         boolean land = wp < hp;               // A4 לעומד → מסובבים לרוחב
         float wl = Math.max(wp, hp), hl = Math.min(wp, hp);
-        float m = mm2pt(s.margin), half = wl / 2;
+        if (s.trim) computeCrop(pg);
+        // שוליים לפי התקן: בחוץ לפחות 6 מ"מ (המדפסת לא מדפיסה עד הקצה), ובצד הקיפול רווח רחב להידוק
+        float m = mm2pt(Math.max(6f, s.margin)), gut = mm2pt(Math.max(7f, s.margin)), half = wl / 2;
         for (int k = 0; k < mm / 4; k++) {
             int[][] sides = {{2 * k + 1, mm - 2 * k}, {mm - 2 * k - 1, 2 * k + 2}};
             for (int[] sd : sides) {
@@ -171,7 +173,7 @@ final class Layout {
                     if (num < 1 || num > n) continue; // עמוד ריק להשלמה
                     Cell c = new Cell();
                     c.page = pg[num - 1];
-                    float x0 = h == 0 ? m : half + m, x1 = h == 0 ? half - m : wl - m;
+                    float x0 = h == 0 ? m : half + gut, x1 = h == 0 ? half - gut : wl - m;
                     c.rect = new RectF(x0, m, x1, hl - m);
                     sh.cells.add(c);
                 }
@@ -282,10 +284,31 @@ final class Layout {
         return m;
     }
 
+    /** חיתוך שוליים לקונטרס: מלבן תוכן אחד לכל העמודים (כדי שכולם יהיו באותו גודל), בשברים 0..1 */
+    private float[] crop = null;
+
+    private void computeCrop(int[] pg) {
+        float l = 1, t = 1, r = 0, b = 0;
+        int step = Math.max(1, pg.length / 40); // מספיק מדגם של עד 40 עמודים
+        for (int i = 0; i < pg.length; i += step) {
+            float[] cb = doc.contentBox(pg[i]);
+            if (cb[0] < 0) continue;
+            l = Math.min(l, cb[0]); t = Math.min(t, cb[1]); r = Math.max(r, cb[2]); b = Math.max(b, cb[3]);
+        }
+        if (r <= l || b <= t) return;
+        float pad = 0.012f;
+        l = Math.max(0, l - pad); t = Math.max(0, t - pad); r = Math.min(1, r + pad); b = Math.min(1, b + pad);
+        if ((r - l) > 0.97f && (b - t) > 0.97f) return; // אין שוליים לחתוך
+        crop = new float[]{l, t, r, b};
+    }
+
+    private float cw(Doc.Page p) { return crop == null ? p.w : p.w * (crop[2] - crop[0]); }
+    private float ch(Doc.Page p) { return crop == null ? p.h : p.h * (crop[3] - crop[1]); }
+
     /** קנה המידה שבו העמוד נכנס בדיוק למשבצת ("התאם לדף"). */
     private float fitOf(Cell c) {
         Doc.Page p = doc.pages.get(c.page);
-        return Math.min(c.rect.width() / p.w, c.rect.height() / p.h);
+        return Math.min(c.rect.width() / cw(p), c.rect.height() / ch(p));
     }
 
     /** קנה המידה בפועל לפי ההגדרה שנבחרה. */
@@ -293,7 +316,7 @@ final class Layout {
         Doc.Page p = doc.pages.get(c.page);
         float fit = fitOf(c);
         switch (s.scale) {
-            case "fill": return Math.max(c.rect.width() / p.w, c.rect.height() / p.h);
+            case "fill": return Math.max(c.rect.width() / cw(p), c.rect.height() / ch(p));
             case "actual": return 1f;
             case "custom": return fit * s.scalePct / 100f;
             default: return fit;
@@ -321,7 +344,8 @@ final class Layout {
         if (c.k < s.cellPct.length) sc *= s.cellPct[c.k] / 100f;
         float rot = s.rot + (c.k < s.cellRot.length ? s.cellRot[c.k] : 0);
         Matrix m = new Matrix();
-        m.postTranslate(-p.w / 2f, -p.h / 2f);
+        if (crop != null) m.postTranslate(-p.w * (crop[0] + crop[2]) / 2f, -p.h * (crop[1] + crop[3]) / 2f);
+        else m.postTranslate(-p.w / 2f, -p.h / 2f);
         m.postScale(sc, sc);
         if (rot != 0) m.postRotate(rot);
         float dx = s.offX + (c.k < s.cellX.length ? s.cellX[c.k] : 0), dy = s.offY + (c.k < s.cellY.length ? s.cellY[c.k] : 0);
@@ -379,6 +403,16 @@ final class Layout {
                     cv.drawRect(br, bp);
                 }
             }
+        }
+        if (s.makeBooklet && !s.frontBack) {
+            // סימני קיפול קטנים באמצע הגיליון, למעלה ולמטה
+            float wl = sh.landscape ? hp : wp, hl = sh.landscape ? wp : hp;
+            Paint fp = new Paint(Paint.ANTI_ALIAS_FLAG);
+            fp.setColor(0xFF9A9A9A);
+            fp.setStrokeWidth(Math.max(1f, dpi / 300f));
+            float[] pts = {wl / 2, mm2pt(5), wl / 2, mm2pt(9), wl / 2, hl - mm2pt(9), wl / 2, hl - mm2pt(5)};
+            sm.mapPoints(pts);
+            cv.drawLines(pts, fp);
         }
     }
 
